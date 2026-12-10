@@ -23,6 +23,15 @@ struct Order: Codable, Identifiable {
     let pickupCode: String?
 }
 
+struct StockDelivery: Encodable {
+    let gym, recipe, lot, useBy: String
+    let quantity: Int
+}
+
+struct StockReceipt: Decodable {
+    let id: String
+}
+
 struct Reservation: Codable {
     let gym, recipe, pickupAt: String
     let quantity: Int

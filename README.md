@@ -53,8 +53,9 @@ Use the customer token in the iPhone connection panel. Choose a gym,
 add an available pack and request a pickup time. Refresh Orders after
 sandbox payment to get the pickup code. At the pickup time, open /staff,
 enter the staff token, gym identifier and pickup code. The API scopes
-redemption to that gym and consumes the code atomically. The Mac
-inventory view shows on-hand and reserved stock after refresh.
+redemption to that gym and consumes the code atomically. The Mac inventory view shows on-hand and reserved stock after refresh.
+Use Receive stock with an approved recipe ID, gym ID, lot and expiry to
+record incoming packs, for example paneer at indiranagar.
 
 ## Verification and limits
 
@@ -70,8 +71,8 @@ Debug → MetricKit → Simulate MetricKit Payloads to check registration.
 Create local archives with Product → Archive, then inspect Organizer.
 Track local Instruments results separately from field reports.
 
-This is a pilot foundation. Staff operations currently provide a
-read-only inventory view and manual code handover. Remaining work
+This is a pilot foundation. Staff operations currently provide inventory, receipt of incoming
+packs and manual code handover. Remaining work
 includes staff stock transfers, recipe review, availability schedules,
 multi-product checkout, customer authentication, full nutrition and
 recipe seeds, walk-in sales, recall and waste tooling, automatic refunds

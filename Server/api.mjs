@@ -77,6 +77,28 @@ http.createServer(async (request, response) => {
           FROM stock s JOIN gyms g ON g.id=s.gym_id JOIN recipes r ON r.id=s.recipe_id
           ORDER BY g.name,s.use_by`));
     }
+    if (request.method==='POST' && pathname==='/v1/ops/stock') {
+      const user=identity(request,['admin','kitchen']);
+      const {gym,recipe,lot,useBy,quantity}=json(await rawBody(request));
+      if (!slug.test(gym) || !slug.test(recipe) || typeof lot!=='string' ||
+          !/^[A-Za-z0-9_-]{1,64}$/.test(lot) || !Number.isInteger(quantity) ||
+          quantity<1 || quantity>10000 || !Number.isFinite(Date.parse(useBy))) {
+        problem(400,'Invalid stock delivery');
+      }
+      const [created]=await result(
+        `WITH received AS (
+          INSERT INTO stock(gym_id,recipe_id,lot,use_by,on_hand)
+          SELECT g.id,r.id,$3,$4::timestamptz,$5 FROM gyms g CROSS JOIN recipes r
+          WHERE g.id=$1 AND r.id=$2 AND r.approved AND $4::timestamptz>now()
+          ON CONFLICT (gym_id,recipe_id,lot) DO NOTHING RETURNING id
+        ), audit AS (
+          INSERT INTO stock_events(stock_id,actor,action,quantity)
+          SELECT id,$6,'receive',$5 FROM received
+        )
+        SELECT id FROM received`,[gym,recipe,lot,useBy,quantity,user.id]);
+      if (!created) problem(409,'Delivery already exists or meal, gym or expiry is invalid');
+      return send(response,201,created);
+    }
     if (request.method==='GET' && pathname==='/v1/orders') {
       const user=identity(request,['customer']);
       return send(response,200,await result(

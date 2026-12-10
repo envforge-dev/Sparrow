@@ -90,6 +90,7 @@ struct RootView: View {
 }
 
 #if os(iOS)
+import UIKit
 import CoreImage
 import CoreImage.CIFilterBuiltins
 
@@ -319,6 +320,7 @@ struct OperationsView: View {
     let api: API
     @State private var stock: [Stock] = []
     @State private var query = ""
+    @State private var receiving = false
     @State private var error = ""
     @State private var loading = false
 
@@ -340,7 +342,13 @@ struct OperationsView: View {
             }
             .navigationTitle("Gym inventory")
             .searchable(text:$query)
-            .toolbar { Button("Refresh") { Task { await load() } }.disabled(loading) }
+            .toolbar {
+                Button("Receive stock") { receiving = true }.disabled(api.token.isEmpty)
+                Button("Refresh") { Task { await load() } }.disabled(loading)
+            }
+            .sheet(isPresented: $receiving) {
+                ReceiveStockView(api: api) { await load() }
+            }
             .task(id:api.token) { await load() }
         }
     }
@@ -353,6 +361,46 @@ struct OperationsView: View {
         defer { loading = false }
         do { stock = try await api.request("v1/ops/stock"); error = "" }
         catch { stock = []; self.error = error.localizedDescription }
+    }
+}
+struct ReceiveStockView: View {
+    let api: API
+    let refresh: () async -> Void
+    @Environment(\.dismiss) private var dismiss
+    @State private var gym = ""
+    @State private var recipe = ""
+    @State private var lot = ""
+    @State private var useBy = Date().addingTimeInterval(3600)
+    @State private var quantity = 1
+    @State private var error = ""
+    @State private var saving = false
+
+    var body: some View {
+        Form {
+            TextField("Gym ID", text: $gym)
+            TextField("Approved recipe ID", text: $recipe)
+            TextField("Lot ID", text: $lot)
+            DatePicker("Use by", selection: $useBy)
+            Stepper("Packs: \(quantity)", value: $quantity, in: 1...10000)
+            if !error.isEmpty { Text(error).foregroundStyle(.red) }
+            HStack {
+                Button("Cancel") { dismiss() }.disabled(saving)
+                Button("Receive stock") { Task { await save() } }
+                    .disabled(saving || gym.isEmpty || recipe.isEmpty || lot.isEmpty)
+            }
+        }.padding().frame(minWidth: 420)
+    }
+
+    @MainActor private func save() async {
+        saving = true
+        defer { saving = false }
+        let delivery = StockDelivery(gym:gym,recipe:recipe,lot:lot,
+            useBy:ISO8601DateFormatter().string(from:useBy),quantity:quantity)
+        do {
+            let _: StockReceipt = try await api.request("v1/ops/stock",body:JSONEncoder().encode(delivery))
+            await refresh()
+            dismiss()
+        } catch { self.error = error.localizedDescription }
     }
 }
 #endif
