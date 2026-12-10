@@ -37,14 +37,14 @@ struct SolverView: View {
     }
     Section("Method") {
      Picker("Operation",selection:$mode) { ForEach(Mode.allCases,id:\.self) { Text($0.rawValue).tag($0) } }
-     Text(hint).font(.caption).foregroundStyle(.secondary)
+     Text(hint).font(.subheadline).foregroundStyle(.secondary)
      if mode == .complex { Picker("Complex operation",selection:$complexOperation){ForEach(ComplexMath.Operation.allCases,id:\.self){Text($0.rawValue).tag($0)}}.onChange(of:complexOperation){_ in result=nil;error=""} }
      if [.derivative,.integral,.root,.secondDerivative].contains(mode) { TextField("Function of x (radians)",text:$function).autocorrectionDisabled().onChange(of:function){_ in result=nil;error=""} }
-     TextField("Values",text:$input,axis:.vertical).autocorrectionDisabled().textInputAutocapitalization(.never).onChange(of:input){_ in result=nil;error=""}
-     Button("Solve",action:solve)
+     TextField("Values",text:$input,axis:.vertical).accessibilityLabel("Problem values").accessibilityHint(hint).autocorrectionDisabled().textInputAutocapitalization(.never).onChange(of:input){_ in result=nil;error=""}
+     Button("Solve",action:solve).disabled(input.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty)
     }
     if let result = result {
-     Section("Result") { Text(result.answer).font(.title2).textSelection(.enabled); ShareLink(item: input+"\n"+result.answer+"\n"+result.steps.joined(separator:"\n")) }
+     Section("Result") { Text(result.answer).font(.title2).textSelection(.enabled).accessibilityLabel("Solution: "+result.answer); ShareLink(item: input+"\n"+result.answer+"\n"+result.steps.joined(separator:"\n")) }
      Section("Explanation") { ForEach(Array(result.steps.enumerated()),id:\.offset) { item in Text("\(item.offset+1). \(item.element)").textSelection(.enabled) } }
     }
     if !error.isEmpty { Section("Unable to solve") { Text(error).foregroundStyle(.secondary) } }
@@ -63,10 +63,7 @@ struct SolverView: View {
    case .antiderivative: result = try Symbolic.antiderivative(input); return
    default: break
    }
-   let parts = input.split(separator:",",omittingEmptySubsequences:false)
-   let values = try parts.map { part -> Double in
-    guard let v = Double(part.trimmingCharacters(in:.whitespacesAndNewlines)),v.isFinite else { throw MathError.invalid }; return v
-   }
+   let values=try InputLimits.numericList(input,maxValues:mode == .stats ? 10000 : mode == .matrix ? 36 : 6)
    switch mode {
    case .quadratic: guard values.count == 3 else { throw MathError.invalid }; result = try Advanced.quadratic(values[0],values[1],values[2])
    case .linear: guard values.count == 6 else { throw MathError.invalid }; result = try Advanced.linear(values[0],values[1],values[2],values[3],values[4],values[5])

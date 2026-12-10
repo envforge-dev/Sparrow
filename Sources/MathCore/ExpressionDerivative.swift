@@ -4,7 +4,8 @@ import Foundation
 /// Constant powers are supported; variable powers and nonsmooth functions are rejected.
 public enum ExpressionDerivative {
  public static func solve(_ input:String)throws->WorkedResult {
-  guard input.count<=256,input.range(of:#"[0-9.]\s+[0-9.]|[a-zA-Z]\s+[a-zA-Z]"#,options:.regularExpression)==nil else{throw MathError.invalid}
+  try InputLimits.validate(input,maxCharacters:256)
+  guard input.range(of:#"[0-9.]\s+[0-9.]|[a-zA-Z]\s+[a-zA-Z]"#,options:.regularExpression)==nil else{throw MathError.invalid}
   var parser=DerivativeParser(chars:Array(Equation.normalize(input)))
   let tree=try parser.sum()
   guard parser.current==nil,tree.size<=100 else{throw MathError.invalid}

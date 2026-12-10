@@ -28,7 +28,7 @@ private struct Rational: CustomStringConvertible {
 }
 public enum ExactFractions {
  public static func solve(_ text:String)throws->WorkedResult {
-  guard text.count<=512 else {throw MathError.invalid}
+  try InputLimits.validate(text)
   var parser=FractionParser(chars:Array(text.replacingOccurrences(of:"×",with:"*").replacingOccurrences(of:"÷",with:"/").replacingOccurrences(of:"−",with:"-")))
   let value=try parser.sum()
   guard parser.current == nil else {throw MathError.invalid}

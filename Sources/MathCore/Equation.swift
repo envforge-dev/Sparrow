@@ -4,6 +4,7 @@ public enum Equation {
   input.lowercased().replacingOccurrences(of:"²",with:"^2").replacingOccurrences(of:"−",with:"-").replacingOccurrences(of:"×",with:"*").replacingOccurrences(of:"÷",with:"/").filter{ !$0.isWhitespace }
  }
  public static func solve(_ input: String) throws -> WorkedResult {
+  try InputLimits.validate(input)
   guard input.range(of: #"[0-9.]\s+[0-9.]|[a-zA-Z]\s+[a-zA-Z]"#, options:.regularExpression) == nil else { throw MathError.invalid }
   let s = normalize(input)
   guard s.count <= 512 else { throw MathError.invalid }

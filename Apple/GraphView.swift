@@ -68,10 +68,23 @@ struct GraphView: View {
      }.frame(height:320)
      if sampling{HStack{ProgressView();Text("Updating graph").font(.caption).foregroundStyle(.secondary)}}
      if !failure.isEmpty{Text(failure).font(.caption).foregroundStyle(.secondary)}
-     HStack{Text("Zoom");Slider(value:$scale,in:5...200);Button("Reset"){scale=30;centerX=0;centerY=0;probe=0}}
+     HStack{Text("Zoom");Slider(value:$scale,in:5...200).accessibilityLabel("Graph zoom").accessibilityValue(String(format:"%.0f",scale));Button("Reset"){scale=30;centerX=0;centerY=0;probe=0}}
+     DisclosureGroup("Graph navigation"){
+      HStack{
+       Button{pan(dx:-1,dy:0)}label:{Label("Left",systemImage:"arrow.left")}
+       Spacer()
+       Button{pan(dx:1,dy:0)}label:{Label("Right",systemImage:"arrow.right")}
+      }.buttonStyle(.bordered)
+      HStack{
+       Button{pan(dx:0,dy:1)}label:{Label("Up",systemImage:"arrow.up")}
+       Spacer()
+       Button{pan(dx:0,dy:-1)}label:{Label("Down",systemImage:"arrow.down")}
+      }.buttonStyle(.bordered)
+      Text("Center: "+String(format:"%.2f, %.2f",centerX,centerY)).font(.caption).monospacedDigit()
+     }
      Toggle("Degrees",isOn:$degrees)
      Text("Value inspector").font(.headline)
-     Slider(value:$probe,in:-10...10,step:0.1)
+     Slider(value:$probe,in:-10...10,step:0.1).accessibilityLabel("Graph inspection x coordinate").accessibilityValue(String(format:"%.2f",probe))
      Text("x = "+String(format:"%.2f",probe)).monospacedDigit()
      if let y=probeValue{Text("f(x) = "+String(format:"%.8g",y)).font(.title2.monospaced())}
      else{Text("Undefined or unsupported expression at this point").foregroundStyle(.secondary)}
@@ -80,6 +93,7 @@ struct GraphView: View {
    }.navigationTitle("Graph")
   }
  }
+ private func pan(dx:Double,dy:Double){centerX=min(1e6,max(-1e6,centerX+dx*100/scale));centerY=min(1e6,max(-1e6,centerY+dy*100/scale))}
  private var probeValue:Double?{try? Engine.prepare(expression,degrees:degrees).evaluate(x:probe)}
  @MainActor private func resample(_ request:Request)async{
   sampling=true;failure=""

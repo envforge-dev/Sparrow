@@ -64,7 +64,7 @@ struct ScanView: View {
       }
      }
      Text("Review problem").font(.headline)
-     TextField("e.g. x² − 5x + 6 = 0",text:$recognized,axis:.vertical).textFieldStyle(.roundedBorder)
+     TextField("e.g. x² − 5x + 6 = 0",text:$recognized,axis:.vertical).textFieldStyle(.roundedBorder).accessibilityLabel("Review recognized mathematical expression")
       .autocorrectionDisabled().textInputAutocapitalization(.never).onChange(of:recognized){_ in result=nil}
      Picker("Angle unit",selection:$degrees){Text("Radians").tag(false);Text("Degrees").tag(true)}
       .pickerStyle(.segmented).onChange(of:degrees){_ in result=nil}
@@ -76,7 +76,7 @@ struct ScanView: View {
      if let result=result {
       VStack(alignment:.leading,spacing:12) {
        Text("Solution").font(.headline)
-       Text(result.answer).font(.title.monospaced()).textSelection(.enabled)
+       Text(result.answer).font(.title.monospaced()).textSelection(.enabled).accessibilityLabel("Solution: "+result.answer)
        ShareLink(item:recognized+"\n"+result.answer+"\n"+result.steps.joined(separator:"\n"))
        Text("Explanation").font(.headline)
        ForEach(Array(result.steps.enumerated()),id:\.offset){item in Text("\(item.offset+1). \(item.element)").textSelection(.enabled)}
@@ -93,6 +93,7 @@ struct ScanView: View {
      let id=UUID();requestID=id;busy=true;preview=nil;candidates=[];recognized="";result=nil
      do {
       guard let data=try await photo.loadTransferable(type:Data.self),!Task.isCancelled,requestID==id else {if requestID==id{busy=false};return}
+      guard data.count<=64*1024*1024 else {busy=false;status="This photo is too large. Choose a smaller image.";return}
       guard let source=CGImageSourceCreateWithData(data as CFData,nil),
        let cg=CGImageSourceCreateThumbnailAtIndex(source,0,[kCGImageSourceCreateThumbnailFromImageAlways:true,kCGImageSourceCreateThumbnailWithTransform:true,kCGImageSourceThumbnailMaxPixelSize:2000] as CFDictionary) else {throw MathError.invalid}
       recognize(UIImage(cgImage:cg))
@@ -101,7 +102,7 @@ struct ScanView: View {
     .onDisappear{cancelRecognition()}
     .toolbar {
      ToolbarItem(placement:.navigationBarTrailing){
-      Button { clearScan() } label:{Label("Clear scan",systemImage:"trash")}
+      Button { clearScan() } label:{Label("Clear scan",systemImage:"trash").accessibilityLabel("Clear current scan")}
        .disabled(preview==nil && recognized.isEmpty && !busy)
      }
     }

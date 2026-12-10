@@ -4,8 +4,8 @@ import Foundation
 // elementary function of a polynomial, or a polynomial on its own.
 public enum ElementaryDerivative {
  public static func solve(_ input:String)throws->WorkedResult {
-  guard input.count<=512,
-   input.range(of:#"[0-9.]\s+[0-9.]|[a-zA-Z]\s+[a-zA-Z]"#,options:.regularExpression)==nil else{throw MathError.invalid}
+  try InputLimits.validate(input)
+  guard input.range(of:#"[0-9.]\s+[0-9.]|[a-zA-Z]\s+[a-zA-Z]"#,options:.regularExpression)==nil else{throw MathError.invalid}
   if let polynomial=try? Symbolic.derivative(input){return polynomial}
   let text=Equation.normalize(input)
   guard let open=text.firstIndex(of:"("),text.last==")" else{throw MathError.invalid}

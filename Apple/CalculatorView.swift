@@ -14,6 +14,9 @@ struct CalculatorView: View {
  @AppStorage("calculatorDegrees") private var degrees = false
  @AppStorage("history") private var history = ""
  @Environment(\.colorScheme) private var scheme
+ @Environment(\.accessibilityContrast) private var contrast
+ @Environment(\.dynamicTypeSize) private var dynamicType
+ @ScaledMetric(relativeTo:.largeTitle) private var displaySize=76.0
  private let rows = [["AC","±","%","÷"],["7","8","9","×"],["4","5","6","−"],["1","2","3","+"],["()","0",".","="]]
  private let functions = ["sin","cos","tan","asin","acos","atan","sinh","cosh","tanh","sqrt","cbrt","^","ln","log","exp","!","π","e","abs","floor","ceil","log2","asinh","acosh","atanh","round","gcd","lcm","ncr","npr","mod","logbase","(",")",","]
  private let functionNames = Set(["sin","cos","tan","asin","acos","atan","sinh","cosh","tanh","sqrt","cbrt","ln","log","exp","abs","floor","ceil","log2","asinh","acosh","atanh","round","gcd","lcm","ncr","npr","mod","logbase"])
@@ -74,9 +77,9 @@ struct CalculatorView: View {
    if let error = error {
     Text(error).font(.title3).foregroundStyle(.red).frame(maxWidth:.infinity,alignment:.trailing).accessibilityLabel("Calculation error: "+error)
    } else if let answer = answer {
-    Text(answer).font(.system(size:76,weight:.light)).monospacedDigit().minimumScaleFactor(0.25).lineLimit(2).textSelection(.enabled).frame(maxWidth:.infinity,alignment:.trailing).accessibilityLabel("Result: "+answer).accessibilityIdentifier("calculator.result")
+    Text(answer).font(.system(size:min(displaySize,dynamicType.isAccessibilitySize ? 128 : 96),weight:.light)).monospacedDigit().minimumScaleFactor(0.25).lineLimit(2).textSelection(.enabled).frame(maxWidth:.infinity,alignment:.trailing).accessibilityLabel("Result: "+answer).accessibilityIdentifier("calculator.result")
    } else {
-    TextField("0",text:$expression).font(.system(size:76,weight:.light)).monospacedDigit().minimumScaleFactor(0.25).multilineTextAlignment(.trailing).autocorrectionDisabled().textInputAutocapitalization(.never).focused($editing).submitLabel(.done).onSubmit{calculate();editing=false}.accessibilityLabel("Expression")
+    TextField("0",text:$expression).font(.system(size:min(displaySize,dynamicType.isAccessibilitySize ? 128 : 96),weight:.light)).monospacedDigit().minimumScaleFactor(0.25).multilineTextAlignment(.trailing).autocorrectionDisabled().textInputAutocapitalization(.never).focused($editing).submitLabel(.done).onSubmit{calculate();editing=false}.accessibilityLabel("Expression")
    }
    if let answer = answer {
     HStack(spacing:18) {
@@ -90,7 +93,7 @@ struct CalculatorView: View {
  private var scientificPanel:some View {
   VStack(spacing:10) {
    Picker("Angle unit",selection:$degrees){Text("Rad").tag(false);Text("Deg").tag(true)}.pickerStyle(.segmented).onChange(of:degrees){_ in invalidate()}
-   LazyVGrid(columns:Array(repeating:GridItem(.flexible(),spacing:6),count:4),spacing:6) {
+   LazyVGrid(columns:Array(repeating:GridItem(.flexible(),spacing:6),count:dynamicType.isAccessibilitySize ? 2 : 4),spacing:6) {
     ForEach(functions,id:\.self){key in
      Button{press(key)}label:{Text(key).font(.body).lineLimit(1).minimumScaleFactor(0.65).frame(maxWidth:.infinity,minHeight:44).background(numberFill,in:Capsule())}.buttonStyle(KeyPressStyle()).foregroundStyle(Color.primary).accessibilityLabel(accessibleName(key))
     }
@@ -102,7 +105,7 @@ struct CalculatorView: View {
  private func roundKey(_ key:String,diameter:CGFloat)->some View {
   Button { press(key) } label:{
    Text(key).font(.system(size:diameter*0.43,weight:.regular)).minimumScaleFactor(0.5).lineLimit(1)
-    .foregroundStyle(operators.contains(key) ? Color.white : Color.primary)
+    .foregroundStyle(operators.contains(key) ? (contrast == .increased ? Color.black : Color.white) : Color.primary)
     .frame(width:diameter,height:diameter)
     .background(operators.contains(key) ? Color(uiColor:.systemOrange) : controls.contains(key) ? controlFill : numberFill,in:Circle())
     .contentShape(Circle())
@@ -130,6 +133,29 @@ struct CalculatorView: View {
   case "ncr":return "Combinations"
   case "npr":return "Permutations"
   case "logbase":return "Logarithm with specified base"
+  case "sin":return "Sine"
+  case "cos":return "Cosine"
+  case "tan":return "Tangent"
+  case "asin":return "Inverse sine"
+  case "acos":return "Inverse cosine"
+  case "atan":return "Inverse tangent"
+  case "sinh":return "Hyperbolic sine"
+  case "cosh":return "Hyperbolic cosine"
+  case "tanh":return "Hyperbolic tangent"
+  case "asinh":return "Inverse hyperbolic sine"
+  case "acosh":return "Inverse hyperbolic cosine"
+  case "atanh":return "Inverse hyperbolic tangent"
+  case "sqrt":return "Square root"
+  case "cbrt":return "Cube root"
+  case "ln":return "Natural logarithm"
+  case "log":return "Base ten logarithm"
+  case "log2":return "Base two logarithm"
+  case "exp":return "Exponential"
+  case "abs":return "Absolute value"
+  case "gcd":return "Greatest common divisor"
+  case "lcm":return "Least common multiple"
+  case "mod":return "Remainder"
+  case "e":return "Euler’s number"
   default:return key
   }
  }
@@ -140,6 +166,7 @@ struct CalculatorView: View {
   if let previous=reusableAnswer {
    expression=(operators.contains(key) || ["±","%","!","^","⌫"].contains(key)) ? previous : ""
   }
+  let before=expression
   invalidate()
   switch key {
   case "⌫":if !expression.isEmpty{expression.removeLast()}
@@ -151,6 +178,7 @@ struct CalculatorView: View {
    else {if let last=expression.last,last.isNumber || last==")" || last=="π" || last=="e" || last=="!"{expression+="×"};expression+="("}
   default:expression += functionNames.contains(key) ? key+"(" : key
   }
+  if key != "⌫",expression.utf8.prefix(2049).count>2048 || key != "⌫" && expression.prefix(513).count>512 {expression=before;error="Expression is too long."}
  }
  private func invalidate(){answer=nil;reusableAnswer=nil;error=nil;steps=[]}
  private func calculate() {
@@ -160,10 +188,11 @@ struct CalculatorView: View {
    let result=try Engine.solve(expression,degrees:degrees)
    let formatted=String(format:"%.12g",result.value)
    let line=expression.replacingOccurrences(of:"\n",with:" ")+" = "+formatted
-   let previous=history.split(separator:"\n").prefix(99).map(String.init)
+   let previous=history.utf8.prefix(262144).count==history.utf8.count ? history.split(separator:"\n").prefix(99).map(String.init) : []
    history=([line]+previous).joined(separator:"\n")
    answer=formatted;reusableAnswer=String(result.value);steps=result.steps
-  }catch{self.error=error.localizedDescription}
+   if UIAccessibility.isVoiceOverRunning{UIAccessibility.post(notification:.announcement,argument:"Result: "+formatted)}
+  }catch{self.error=error.localizedDescription;if UIAccessibility.isVoiceOverRunning{UIAccessibility.post(notification:.announcement,argument:error.localizedDescription)}}
  }
  private var historyView:some View {
   NavigationStack {

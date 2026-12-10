@@ -22,7 +22,9 @@ public enum PhotoProblem {
   return s
  }
  public static func solve(_ input:String,degrees:Bool=false)throws->WorkedResult {
+  try InputLimits.validate(input)
   let text=normalize(input)
+  try InputLimits.validate(text)
   guard !text.isEmpty,text.count<=512,!text.contains("\n"),!text.contains("\r") else{throw MathError.invalid}
   // An arithmetic expression ending in '=' is a common photographed prompt.
   if text.hasSuffix("="),text.filter({$0=="="}).count==1 {

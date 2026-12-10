@@ -13,3 +13,5 @@ Graph regression gate: prepared evaluation must match worked evaluation; undefin
 Native UI regression gate: calculator operator precedence and chained calculations, history display, and navigation among all five primary tabs. The workflow saves XCTest result bundles for diagnosis. Simulator tests do not replace physical-device or accessibility audits.
 
 Privacy/release gate: verify the packaged PrivacyInfo.xcprivacy at the app-bundle root, validate it with plutil and the repository checker, test clearing saved app data and active scans, and inspect a signed archive before publishing. The current source review is not a complete security certification.
+
+Security and accessibility gates: reject adversarial oversized/hidden-character/nested expressions, validate bounded numeric lists, test large photo selection, audit VoiceOver and large text on physical iPhone, and verify gesture-free graph navigation. See SECURITY.md for scope and remaining device checks.

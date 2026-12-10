@@ -1,4 +1,5 @@
 import SwiftUI
+import UIKit
 struct TutorView: View {
  @State private var topic = PracticeTopic.arithmetic
  @State private var question = Practice.question(.arithmetic,a:3,b:4)
@@ -8,6 +9,7 @@ struct TutorView: View {
  @AppStorage("adaptivePractice") private var adaptive=""
  @State private var questionLevel=1
  @State private var usedHint=false
+ @ScaledMetric(relativeTo:.title) private var questionSize=34.0
  @AppStorage("practiceCorrect") private var correct = 0
  @AppStorage("practiceAttempted") private var attempted = 0
  var body: some View {
@@ -27,7 +29,7 @@ struct TutorView: View {
       Spacer()
       Text("Topic accuracy: "+topicAccuracy).foregroundStyle(.secondary)
      }.font(.subheadline)
-     Text(question.prompt).font(.system(size:34,weight:.medium,design:.rounded)).frame(maxWidth:.infinity,minHeight:100).background(.thinMaterial,in:RoundedRectangle(cornerRadius:20))
+     Text(question.prompt).font(.system(size:questionSize,weight:.medium,design:.rounded)).accessibilityLabel("Practice question: "+question.prompt).frame(maxWidth:.infinity,minHeight:100).background(.thinMaterial,in:RoundedRectangle(cornerRadius:20))
      TextField("Your answer",text:$input).textFieldStyle(.roundedBorder).autocorrectionDisabled().disabled(submitted)
      Button("Check answer"){
       guard !submitted else{return}
@@ -36,6 +38,7 @@ struct TutorView: View {
       var profile=AdaptivePractice.decode(adaptive)
       profile.record(topic:topic,correct:accepted,usedHint:usedHint)
       adaptive=profile.encoded()
+      if UIAccessibility.isVoiceOverRunning{UIAccessibility.post(notification:.announcement,argument:accepted ? "Correct" : "Review the solution")}
      }.buttonStyle(.borderedProminent).disabled(input.isEmpty || submitted)
      Button(hint ? "Hide hint" : "Show hint"){hint.toggle();if hint{usedHint=true}}.buttonStyle(.bordered).disabled(submitted)
      if hint { Text(question.hint).foregroundStyle(.secondary) }

@@ -20,7 +20,8 @@ public struct PreparedExpression: Sendable {
 }
 public enum Engine {
  public static func prepare(_ expression:String,degrees:Bool=false)throws->PreparedExpression {
-  guard expression.count<=512,expression.range(of:#"[0-9.]\s+[0-9.]|[a-zA-Z]\s+[a-zA-Z]"#,options:.regularExpression)==nil else {throw MathError.invalid}
+  try InputLimits.validate(expression)
+  guard expression.range(of:#"[0-9.]\s+[0-9.]|[a-zA-Z]\s+[a-zA-Z]"#,options:.regularExpression)==nil else {throw MathError.invalid}
   return PreparedExpression(chars:Array(expression.lowercased().replacingOccurrences(of:"×",with:"*").replacingOccurrences(of:"÷",with:"/").replacingOccurrences(of:"−",with:"-").filter{!$0.isWhitespace}),degrees:degrees)
  }
  public static func solve(_ expression:String,degrees:Bool=false,x:Double?=nil)throws->Solution {
