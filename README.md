@@ -1,5 +1,5 @@
-# MathForge
-Native SwiftUI scientific calculator. Offline scientific computation, linear and quadratic equations, polynomial expansion and symbolic polynomial calculus, numerical calculus, 2×2 through 6×6 matrix determinants and inverses, exact rational arithmetic, statistics, reviewed photo/camera recognition, graphing, history and practice.
+# Calci
+Native SwiftUI scientific calculator. The user-facing brand is Calci; the internal Xcode target, scheme, bundle identifier and package names remain unchanged for compatibility. Offline scientific computation, linear and quadratic equations, polynomial expansion and symbolic polynomial calculus, numerical calculus, 2×2 through 6×6 matrix determinants and inverses, exact rational arithmetic, statistics, reviewed photo/camera recognition, graphing, history and practice.
 ## Build
 Run swift test. On macOS install Xcode and XcodeGen, run xcodegen generate, then open MathForge.xcodeproj.
 ## Limits
@@ -24,3 +24,5 @@ The Solver now uses a bounded expression-tree differentiator for sums, differenc
 Handwriting input uses a native PencilKit canvas and Apple Vision recognition, with alternate OCR readings and review before solving. This is not a trained mathematical handwriting model. Offline adaptive practice changes number ranges based on independent correct answers and mistakes, with per-topic progress and local reset. It is rule-based rather than a generative AI tutor.
 
 Branding: an original opaque 1024×1024 app icon in the native asset catalog, and a static system-background launch storyboard that transitions directly to the calculator. No artificial splash delay. CI validates the PNG and compiled app metadata.
+
+The Calci icon uses the approved four-key silver and orange design direction, rendered as an opaque full-size asset with iOS applying corner masking. It is an original recreation of the concept, not a crop of the presentation mockup. Name clearance and physical-device appearance verification remain release tasks.

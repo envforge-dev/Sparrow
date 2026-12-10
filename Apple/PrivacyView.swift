@@ -12,7 +12,7 @@ struct PrivacyView:View {
    Section("On-device processing"){
     Label("No account required",systemImage:"person.crop.circle")
     Label("No app-operated cloud solver",systemImage:"lock.shield")
-    Text("MathForge processes mathematical expressions and selected images locally. It does not upload problem images to a MathForge server.")
+    Text("Calci processes mathematical expressions and selected images locally. It does not upload problem images to a Calci server.")
      .font(.footnote).foregroundStyle(.secondary)
    }
    Section("Stored on this device"){

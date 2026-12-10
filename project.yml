@@ -27,7 +27,7 @@ targets:
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         INFOPLIST_KEY_UILaunchStoryboardName: LaunchScreen
         INFOPLIST_KEY_UILaunchScreen_Generation: NO
-        INFOPLIST_KEY_CFBundleDisplayName: MathForge
+        INFOPLIST_KEY_CFBundleDisplayName: Calci
         INFOPLIST_KEY_NSCameraUsageDescription: Capture a math problem to recognize and solve on your device.
   MathForgeUITests:
     type: bundle.ui-testing

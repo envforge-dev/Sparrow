@@ -1,4 +1,4 @@
-# MathForge release scorecard
+# Calci release scorecard
 No claim of superiority over competing apps without comparable measurements.
 - Mathematical correctness: run the core regression suite; add exact, invalid-input and boundary cases for every operation.
 - Native iOS: build the simulator target; verify on physical iPhone in light/dark appearance, with VoiceOver and large text.

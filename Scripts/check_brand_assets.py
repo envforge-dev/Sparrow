@@ -34,7 +34,8 @@ if len(sys.argv) > 1:
     app = Path(sys.argv[1])
     with (app / "Info.plist").open("rb") as file:
         info = plistlib.load(file)
+    assert info["CFBundleDisplayName"] == "Calci"
     assert info["UILaunchStoryboardName"] == "LaunchScreen"
     assert (app / "LaunchScreen.storyboardc").is_dir() or any(app.glob("*.lproj/LaunchScreen.storyboardc"))
     assert info.get("CFBundleIcons", {}).get("CFBundlePrimaryIcon", {}).get("CFBundleIconName") == "AppIcon"
-print("MathForge brand assets validated.")
+print("Calci brand assets validated.")
