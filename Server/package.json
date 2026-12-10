@@ -1,8 +1,0 @@
-{
-  "name": "sparrowspoon-api",
-  "private": true,
-  "type": "module",
-  "scripts": {"start":"node api.mjs","refunds":"node refunds.mjs"},
-  "engines":{"node":">=20"},
-  "dependencies":{"pg":"8.16.3"}
-}

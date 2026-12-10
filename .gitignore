@@ -1,8 +1,4 @@
-.DS_Store
 .build/
 DerivedData/
 *.xcodeproj/
-node_modules/
-.env
-.env.*
-!Server/.env.example
+.DS_Store
