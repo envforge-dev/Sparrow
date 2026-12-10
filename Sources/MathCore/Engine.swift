@@ -53,6 +53,11 @@ private struct Parser {
  }
  mutating func power() throws -> Double {
   var v = try atom()
+  while take("!") {
+   guard v >= 0, v <= 170, v.rounded() == v else { throw MathError.domain }
+   let n = Int(v); let f = n < 2 ? 1.0 : (2...n).reduce(1.0){$0*Double($1)}
+   steps.append("\(v)! = \(f)"); v = f
+  }
   if take("^") { let b = try unary(); v = try record(v, "^", b, pow(v,b)) }
   return v
  }
@@ -73,6 +78,15 @@ private struct Parser {
    case "sin": v = sin(angle)
    case "cos": v = cos(angle)
    case "tan": guard abs(cos(angle)) > 1e-14 else { throw MathError.domain }; v = tan(angle)
+   case "asin": v = asin(a) * (degrees ? 180 / Double.pi : 1)
+   case "acos": v = acos(a) * (degrees ? 180 / Double.pi : 1)
+   case "atan": v = atan(a) * (degrees ? 180 / Double.pi : 1)
+   case "sinh": v = sinh(a)
+   case "cosh": v = cosh(a)
+   case "tanh": v = tanh(a)
+   case "cbrt": v = cbrt(a)
+   case "floor": v = floor(a)
+   case "ceil": v = ceil(a)
    case "sqrt": v = sqrt(a)
    case "ln": v = log(a)
    case "log": v = log10(a)

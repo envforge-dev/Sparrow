@@ -25,28 +25,9 @@ public enum Equation {
   guard x.isFinite else { throw MathError.domain }
   return WorkedResult(answer:"x = \(Advanced.fmt(x))",steps:[step,"Move constant to the right: bx = −c.","Divide by b."])
  }
- private static func polynomial(_ s: String) throws -> [Double] {
-  guard !s.isEmpty else { throw MathError.invalid }
-  let pattern = #"([+-]?)(?:(\d+(?:\.\d+)?|\.\d+)?\*?x(?:\^([12]))?|(\d+(?:\.\d+)?|\.\d+))"#
-  let regex = try NSRegularExpression(pattern:pattern)
-  let ns = s as NSString
-  let matches = regex.matches(in:s,range:NSRange(location:0,length:ns.length))
-  var end = 0, coefficients = [0.0,0,0]
-  for m in matches {
-   guard m.range.location == end else { throw MathError.invalid }
-   func group(_ i:Int) -> String? { let r=m.range(at:i); return r.location == NSNotFound ? nil : ns.substring(with:r) }
-   let sign = group(1) ?? ""
-   guard end == 0 || !sign.isEmpty else { throw MathError.invalid }
-   let multiplier = sign == "-" ? -1.0 : 1.0
-   if let constant = group(4), let v = Double(constant) { coefficients[0] += multiplier*v }
-   else {
-    let degree = Int(group(3) ?? "1") ?? 1
-    guard let v = Double(group(2) ?? "1") else { throw MathError.invalid }
-    coefficients[degree] += multiplier*v
-   }
-   end = NSMaxRange(m.range)
-  }
-  guard end == ns.length else { throw MathError.invalid }
-  return coefficients
+ private static func polynomial(_ s:String) throws -> [Double] {
+  let p = try Symbolic.coefficients(s)
+  guard p.count <= 3 else { throw MathError.invalid }
+  return p + Array(repeating:0.0,count:3-p.count)
  }
 }

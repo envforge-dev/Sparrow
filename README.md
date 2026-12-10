@@ -1,6 +1,6 @@
 # MathForge
-Native SwiftUI scientific calculator, replacing the former Sparrowspoon project. Initial implementation: real-valued expression parser, calculation trace, local history, photo text recognition with review, and 2D function plotting. No network service required.
+Native SwiftUI scientific calculator. Offline scientific computation, linear and quadratic equations, polynomial expansion and symbolic polynomial calculus, numerical calculus, 2×2 matrices, statistics, reviewed photo/camera recognition, graphing, history and practice.
 ## Build
-Run swift test for the core. On macOS install Xcode and XcodeGen, run xcodegen generate, then open MathForge.xcodeproj.
-## Limitations
-This is an initial implementation, not a production release. Vision text recognition is not specialized mathematical OCR. Symbolic equation solving, calculus, matrices, live camera capture, advanced tutor and interactive graph controls remain to be implemented. Floating-point results are approximate. Native build and device testing are required.
+Run swift test. On macOS install Xcode and XcodeGen, run xcodegen generate, then open MathForge.xcodeproj.
+## Limits
+Polynomial coefficients use floating point and input degree is limited to 12. Equation solving is limited to degree two. Numerical calculus is approximate. Vision OCR is not specialized handwritten or mathematical-layout recognition. Device testing remains required.

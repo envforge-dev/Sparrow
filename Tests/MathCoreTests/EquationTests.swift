@@ -9,6 +9,6 @@ final class EquationTests:XCTestCase {
   XCTAssertEqual(try Equation.solve("2×3").answer,"6")
  }
  func testUnsupported() {
-  for s in ["x^3=1","sin(x)=0","x x=1","x=1=2","x/2=1"] { XCTAssertThrowsError(try Equation.solve(s)) }
+  for s in ["x^3=1","sin(x)=0","x x=1","x=1=2"] { XCTAssertThrowsError(try Equation.solve(s)) }
  }
 }

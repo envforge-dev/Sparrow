@@ -1,6 +1,6 @@
 import SwiftUI
 struct SolverView: View {
- enum Mode: String, CaseIterable { case quadratic = "Quadratic", linear = "Linear system", matrix = "2×2 matrix", stats = "Statistics", derivative = "Derivative", integral = "Integral" }
+ enum Mode: String, CaseIterable { case quadratic = "Quadratic", linear = "Linear system", matrix = "2×2 matrix", stats = "Statistics", derivative = "Derivative", integral = "Integral", equation = "Equation", expand = "Expand polynomial", symbolicDerivative = "Symbolic derivative", antiderivative = "Antiderivative" }
  @State private var mode = Mode.quadratic
  @State private var input = "1,-5,6"
  @State private var function = "x^2"
@@ -14,6 +14,8 @@ struct SolverView: View {
   case .stats: return "Comma-separated observations"
   case .derivative: return "Evaluation point x"
   case .integral: return "Lower,upper bounds"
+  case .equation: return "Equation in x, degree at most two"
+  case .expand,.symbolicDerivative,.antiderivative: return "Polynomial in x, e.g. (x+2)^2"
   }
  }
  var body: some View {
@@ -37,6 +39,13 @@ struct SolverView: View {
  func solve() {
   result = nil; error = ""
   do {
+   switch mode {
+   case .equation: result = try Equation.solve(input); return
+   case .expand: result = try Symbolic.expand(input); return
+   case .symbolicDerivative: result = try Symbolic.derivative(input); return
+   case .antiderivative: result = try Symbolic.antiderivative(input); return
+   default: break
+   }
    let parts = input.split(separator:",",omittingEmptySubsequences:false)
    let values = try parts.map { part -> Double in
     guard let v = Double(part.trimmingCharacters(in:.whitespacesAndNewlines)),v.isFinite else { throw MathError.invalid }; return v
@@ -45,6 +54,7 @@ struct SolverView: View {
    case .quadratic: guard values.count == 3 else { throw MathError.invalid }; result = try Advanced.quadratic(values[0],values[1],values[2])
    case .linear: guard values.count == 6 else { throw MathError.invalid }; result = try Advanced.linear(values[0],values[1],values[2],values[3],values[4],values[5])
    case .matrix: guard values.count == 4 else { throw MathError.invalid }; result = try Advanced.matrix(values[0],values[1],values[2],values[3])
+   case .equation,.expand,.symbolicDerivative,.antiderivative: throw MathError.invalid
    case .stats: result = try Advanced.statistics(values)
    case .derivative: guard values.count == 1 else { throw MathError.invalid }; result = try Advanced.derivative(function,at:values[0])
    case .integral: guard values.count == 2 else { throw MathError.invalid }; result = try Advanced.integral(function,from:values[0],to:values[1])
