@@ -149,7 +149,8 @@ struct ShopView: View {
     @State private var error = ""
     @State private var tab = 0
     @State private var cart: [CartLine] = []
-    @State private var pickup = Date().addingTimeInterval(900)
+    @State private var pickup = ""
+    @State private var slots: [PickupSlot] = []
     @State private var attempt: Reservation?
     @State private var checkingOut = false
 
@@ -177,7 +178,6 @@ struct ShopView: View {
             guard cart[index].quantity < meal.available else { return }
             cart[index].quantity += 1
         } else {
-            if cart.isEmpty { pickup = Date().addingTimeInterval(900) }
             cart.append(CartLine(meal:meal,quantity:1))
         }
         tab = 1
@@ -282,14 +282,20 @@ struct ShopView: View {
                                 }.buttonStyle(.borderless)
                             }
                         }
-                        DatePicker("Requested pickup", selection: $pickup,
-                            in: Date()...Date().addingTimeInterval(86400), displayedComponents: [.date,.hourAndMinute])
-                            .disabled(checkingOut)
+                        if menuGym == selection && !slots.isEmpty {
+                            Picker("Pickup window (IST)", selection: $pickup) {
+                                Text("Choose a time").tag("")
+                                ForEach(slots) { slot in Text(slotLabel(slot)).tag(slot.startAt) }
+                            }.disabled(checkingOut)
+                        } else {
+                            Text("No pickup windows available")
+                            Button("Refresh pickup windows") { Task { await load() } }.disabled(checkingOut)
+                        }
                         Text("Estimated total: \(price(cart.reduce(0) { $0 + (currentMeal($1.id)?.pricePaise ?? $1.meal.pricePaise) * $1.quantity }))")
                         Button(api.token.isEmpty ? "Sign in to checkout" : "Open payment checkout") {
                             if api.token.isEmpty { requestSignIn() }
                             else { Task { await checkout() } }
-                        }.disabled(checkingOut || !cartReady)
+                        }.disabled(checkingOut || !cartReady || !slots.contains { $0.startAt == pickup })
                     }
                     if !error.isEmpty { Text(error).foregroundStyle(.red) }
                 }.navigationTitle("Cart")
@@ -326,6 +332,21 @@ struct ShopView: View {
         }
     }
 
+    private func slotLabel(_ slot: PickupSlot) -> String {
+        let parser = ISO8601DateFormatter()
+        guard let start = parser.date(from: slot.startAt) ?? fractionalDate.date(from: slot.startAt),
+            let end = parser.date(from: slot.endAt) ?? fractionalDate.date(from: slot.endAt) else {
+            return slot.startAt
+        }
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier:"en_IN")
+        formatter.timeZone = TimeZone(identifier:"Asia/Kolkata")
+        formatter.dateFormat = "EEE d MMM, h:mm a"
+        let startLabel = formatter.string(from:start)
+        formatter.dateFormat = "h:mm a"
+        return startLabel + " – " + formatter.string(from:end)
+    }
+
     private var fractionalDate: ISO8601DateFormatter {
         let formatter = ISO8601DateFormatter()
         formatter.formatOptions = [.withInternetDateTime,.withFractionalSeconds]
@@ -356,8 +377,12 @@ struct ShopView: View {
                 loading = false
                 return
             }
-            let incomingMeals: [Meal] = try await api.request("v1/gyms/\(target)/menu")
+            async let menuRequest: [Meal] = api.request("v1/gyms/\(target)/menu")
+            async let slotRequest: [PickupSlot] = api.request("v1/gyms/\(target)/pickup-slots")
+            let (incomingMeals,incomingSlots) = try await (menuRequest,slotRequest)
             guard !Task.isCancelled, target == selection else { return }
+            if menuGym != target || !incomingSlots.contains(where: { $0.startAt == pickup }) { pickup = "" }
+            slots = incomingSlots
             meals = incomingMeals
             menuGym = target
             loading = false
@@ -377,13 +402,13 @@ struct ShopView: View {
     }
 
     @MainActor private func checkout() async {
-        guard !checkingOut, cartReady else { return }
+        guard !checkingOut, cartReady, slots.contains(where: { $0.startAt == pickup }) else { return }
         checkingOut = true
         defer { checkingOut = false }
         let span = OSSignpostID(log: telemetry)
         os_signpost(.begin, log: telemetry, name: "Checkout", signpostID: span)
         defer { os_signpost(.end, log: telemetry, name: "Checkout", signpostID: span) }
-        let date = ISO8601DateFormatter().string(from: pickup)
+        let date = pickup
         let items = Dictionary(uniqueKeysWithValues:cart.map { ($0.id,$0.quantity) })
         let key: UUID
         if let previous = attempt, previous.gym == selection, previous.items == items, previous.pickupAt == date {
@@ -540,6 +565,7 @@ struct OperationsView: View {
     @State private var selection: Stock.ID?
     @State private var controlBatch: Stock?
     @State private var showRecipes = false
+    @State private var showPickupHours = false
     @State private var error = ""
     @State private var loading = false
 
@@ -564,6 +590,7 @@ struct OperationsView: View {
             .searchable(text:$query)
             .toolbar {
                 Button("Recipes") { showRecipes = true }.disabled(api.token.isEmpty)
+                Button("Pickup hours") { showPickupHours = true }.disabled(api.token.isEmpty)
                 Button("Receive stock") { receiving = true }.disabled(api.token.isEmpty)
                 Button("Batch controls") { controlBatch = stock.first { $0.id == selection } }
                     .disabled(selection == nil)
@@ -573,6 +600,7 @@ struct OperationsView: View {
                 ReceiveStockView(api: api) { await load() }
             }
             .sheet(isPresented: $showRecipes) { RecipeReviewView(api:api) }
+            .sheet(isPresented: $showPickupHours) { PickupHoursView(api:api) }
             .sheet(item: $controlBatch) { batch in
                 StockControlsView(api: api, batch: batch) { await load() }
             }

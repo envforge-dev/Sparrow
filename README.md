@@ -17,6 +17,7 @@ psql -X -v ON_ERROR_STOP=1 sparrowspoon_dev -f Server/004_stock_controls.sql
 psql -X -v ON_ERROR_STOP=1 sparrowspoon_dev -f Server/005_recipe_review.sql
 psql -X -v ON_ERROR_STOP=1 sparrowspoon_dev -f Server/006_refunds.sql
 psql -X -v ON_ERROR_STOP=1 sparrowspoon_dev -f Server/007_multi_item_orders.sql
+psql -X -v ON_ERROR_STOP=1 sparrowspoon_dev -f Server/008_pickup_schedules.sql
 psql -X -v ON_ERROR_STOP=1 sparrowspoon_dev -f Server/demo.sql
 psql -X -v ON_ERROR_STOP=1 sparrowspoon_dev -f Server/recipe-concepts.sql
 psql -X -v ON_ERROR_STOP=1 sparrowspoon_dev -f Tests/transactions.sql
@@ -24,6 +25,7 @@ psql -X -v ON_ERROR_STOP=1 sparrowspoon_dev -f Tests/gym-operations.sql
 psql -X -v ON_ERROR_STOP=1 sparrowspoon_dev -f Tests/stock-controls.sql
 psql -X -v ON_ERROR_STOP=1 sparrowspoon_dev -f Tests/recipe-review.sql
 psql -X -v ON_ERROR_STOP=1 sparrowspoon_dev -f Tests/multi-item-orders.sql
+psql -X -v ON_ERROR_STOP=1 sparrowspoon_dev -f Tests/pickup-schedules.sql
 cd Server
 npm install
 cp .env.example .env
@@ -61,7 +63,7 @@ the matching order reference, link, INR amount and captured payment
 status. A browser redirect alone cannot mark an order paid.
 
 Create a customer account in the iPhone app. Choose a gym,
-add up to 20 available packs across meals and request a pickup time. Refresh Orders after
+add up to 20 available packs across meals and select a listed pickup window. Refresh Orders after
 sandbox payment to get the pickup code. At the pickup time, open /staff,
 enter the staff token, select an assigned gym and enter the pickup code. The API scopes
 redemption to that gym and consumes the code atomically. The Mac inventory view shows on-hand and reserved stock after refresh.
@@ -95,6 +97,12 @@ processes existing late-payment refunds. On staging, schedule
 credentials. The worker uses a stable refund idempotency key, checks
 provider responses, and stores refund state. Staff still need to review
 failed refunds and notify affected customers.
+
+Use Pickup hours in Mac Operations to manage weekly gym opening windows.
+The iPhone lists 15-minute pickup windows in Bengaluru time for the next
+24 hours with at least 15 minutes of notice. A gym with no configured
+hours or an active fridge pause offers no slots. Existing reservations
+keep their original window when the weekly schedule changes.
 
 In Mac Operations, select Recipes to create a new recipe version from
 scratch or copy an existing draft. Approvals require the admin role.

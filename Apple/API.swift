@@ -120,3 +120,28 @@ struct RecipeDraft: Encodable {
     var nutrition: [String: Double] = [:]
     var pilot = false
 }
+
+
+struct PickupSlot: Codable, Identifiable {
+    let startAt, endAt: String
+    var id: String { startAt }
+}
+
+struct PickupHours: Decodable, Identifiable {
+    let weekday, openMinute, closeMinute: Int
+    var id: Int { weekday }
+}
+
+struct PickupHoursUpdate: Encodable {
+    let weekday: Int
+    let openMinute, closeMinute: Int?
+
+    func encode(to encoder: Encoder) throws {
+        var values = encoder.container(keyedBy: CodingKeys.self)
+        try values.encode(weekday,forKey:.weekday)
+        try values.encode(openMinute,forKey:.openMinute)
+        try values.encode(closeMinute,forKey:.closeMinute)
+    }
+
+    private enum CodingKeys: String, CodingKey { case weekday, openMinute, closeMinute }
+}

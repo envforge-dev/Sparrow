@@ -110,6 +110,24 @@ http.createServer(async (request, response) => {
     if (request.method==='GET' && pathname==='/v1/gyms') {
       return send(response, 200, await result('SELECT * FROM gyms ORDER BY name'));
     }
+    const slots=/^\/v1\/gyms\/([a-z0-9-]{1,64})\/pickup-slots$/.exec(pathname);
+    if(request.method==='GET' && slots) {
+      return send(response,200,await result('SELECT * FROM gym_pickup_slots($1)',[slots[1]]));
+    }
+    const schedule=/^\/v1\/ops\/gyms\/([a-z0-9-]{1,64})\/pickup-hours$/.exec(pathname);
+    if(schedule && request.method==='GET') {
+      await identity(request,['admin','kitchen']);
+      return send(response,200,await result(
+        'SELECT weekday,open_minute,close_minute FROM gym_pickup_hours WHERE gym_id=$1 ORDER BY weekday',[schedule[1]]));
+    }
+    if(schedule && request.method==='POST') {
+      await identity(request,['admin']);
+      const {weekday,openMinute,closeMinute}=json(await rawBody(request));
+      if(!Number.isInteger(weekday) || (openMinute!==null && !Number.isInteger(openMinute)) ||
+         (closeMinute!==null && !Number.isInteger(closeMinute))) problem(400,'Invalid weekly pickup hours');
+      await result('SELECT set_pickup_hours($1,$2,$3,$4)',[schedule[1],weekday,openMinute,closeMinute]);
+      return send(response,200,{status:'saved'});
+    }
     const menu = /^\/v1\/gyms\/([a-z0-9-]+)\/menu$/.exec(pathname);
     if (request.method==='GET' && menu) {
       return send(response, 200, await result(
@@ -249,7 +267,7 @@ http.createServer(async (request, response) => {
       }
       const db=await pool.connect();
       try {
-        const reservation=await db.query('SELECT * FROM reserve_cart($1,$2,$3,$4,$5)',
+        const reservation=await db.query('SELECT * FROM reserve_scheduled_cart($1,$2,$3,$4,$5)',
           [user.id,gym,JSON.stringify(basket),pickupAt,key]);
         const orderID=reservation.rows[0].id;
         await db.query('BEGIN');
