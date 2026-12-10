@@ -1,4 +1,4 @@
-name: MathForge verification
+name: Calci verification
 on: [push, pull_request]
 permissions:
   contents: read
@@ -31,6 +31,13 @@ jobs:
           test -f "$MANIFEST"
           plutil -lint "$MANIFEST"
           python3 Scripts/check_privacy.py "$MANIFEST"
+      - name: Compile unsigned iPhone Release app
+        run: |
+          xcodebuild -project MathForge.xcodeproj -scheme MathForge -destination 'generic/platform=iOS' -configuration Release -derivedDataPath .build-device CODE_SIGNING_ALLOWED=NO build
+          APP=.build-device/Build/Products/Release-iphoneos/MathForge.app
+          python3 Scripts/check_brand_assets.py "$APP"
+          python3 Scripts/check_privacy.py "$APP/PrivacyInfo.xcprivacy"
+          python3 Scripts/check_release.py "$APP"
       - name: Native interface smoke tests
         run: |
           DEVICE=$(xcrun simctl list devices available -j | python3 -c 'import json,sys; d=json.load(sys.stdin)["devices"]; print(next(x["udid"] for r in sorted(d,reverse=True) if ".iOS-" in r for x in d[r] if x["name"].startswith("iPhone")))')

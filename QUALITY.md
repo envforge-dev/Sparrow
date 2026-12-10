@@ -15,3 +15,5 @@ Native UI regression gate: calculator operator precedence and chained calculatio
 Privacy/release gate: verify the packaged PrivacyInfo.xcprivacy at the app-bundle root, validate it with plutil and the repository checker, test clearing saved app data and active scans, and inspect a signed archive before publishing. The current source review is not a complete security certification.
 
 Security and accessibility gates: reject adversarial oversized/hidden-character/nested expressions, validate bounded numeric lists, test large photo selection, audit VoiceOver and large text on physical iPhone, and verify gesture-free graph navigation. See SECURITY.md for scope and remaining device checks.
+
+Final candidate gate: use RELEASE_CHECKLIST.md. Validate the exact candidate SHA, including the unsigned iPhone Release build and simulator UI tests; physical iPhone evidence and signed distribution approval are mandatory before publication.

@@ -28,3 +28,6 @@ Branding: an original opaque 1024×1024 app icon in the native asset catalog, an
 The Calci icon uses the approved four-key silver and orange design direction, rendered as an opaque full-size asset with iOS applying corner masking. It is an original recreation of the concept, not a crop of the presentation mockup. Name clearance and physical-device appearance verification remain release tasks.
 
 Performance: run `swift run -c release CalciBench` for reproducible engine timings; see PERFORMANCE.md for the device measurement protocol. Numerical solvers reuse prepared expressions and scan previews retain the bounded-size image. No device performance measurements have been claimed.
+
+## Release candidate
+See INSTALL.md for compatible Mac/Xcode installation and signing, DEVICE_TESTS.md for the physical iPhone test plan, and RELEASE_CHECKLIST.md for mandatory release gates. CI also validates an unsigned arm64 iPhone Release build. This is not an App Store release or a signed IPA.

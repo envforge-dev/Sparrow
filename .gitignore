@@ -4,3 +4,5 @@ DerivedData/
 .DS_Store
 .build-ios/
 *.xcresult/
+.build-device/
+calci-benchmarks.json
