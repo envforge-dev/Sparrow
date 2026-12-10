@@ -42,6 +42,7 @@ struct Workspace: View {
      }.padding()
     }.navigationTitle("Calculator")
    }.tabItem { Label("Calculate", systemImage: "plus.forwardslash.minus") }
+   SolverView().tabItem { Label("Solver", systemImage: "function") }
    NavigationStack {
     Form {
      PhotosPicker(selection: $photo, matching: .images) { Label("Upload problem", systemImage: "photo") }
