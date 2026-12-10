@@ -1,133 +1,164 @@
 import SwiftUI
+import UIKit
 
 struct CalculatorView: View {
- enum Keypad: String, CaseIterable { case basic = "Basic", scientific = "Scientific" }
  @State private var expression = ""
  @State private var answer: String?
  @State private var error: String?
  @State private var steps:[String] = []
- @State private var keypad = Keypad.basic
+ @State private var scientific = false
  @State private var historyPresented = false
  @State private var clearConfirmation = false
  @FocusState private var editing: Bool
  @AppStorage("calculatorDegrees") private var degrees = false
  @AppStorage("history") private var history = ""
- private let scientificKeys = ["sin","cos","tan","asin","acos","atan","sinh","cosh","tanh","sqrt","cbrt","^","ln","log","exp","!","π","e","abs","floor","ceil","(",")"]
- private let basicKeys = ["AC","(",")","⌫","7","8","9","÷","4","5","6","×","1","2","3","−","0",".","+","="]
- private let functions = Set(["sin","cos","tan","asin","acos","atan","sinh","cosh","tanh","sqrt","cbrt","ln","log","exp","abs","floor","ceil"])
- private var columns:[GridItem] { Array(repeating:GridItem(.flexible(minimum:44),spacing:8),count:4) }
- var body: some View {
+ @Environment(\.colorScheme) private var scheme
+ private let rows = [["AC","±","%","÷"],["7","8","9","×"],["4","5","6","−"],["1","2","3","+"],["()","0",".","="]]
+ private let functions = ["sin","cos","tan","asin","acos","atan","sinh","cosh","tanh","sqrt","cbrt","^","ln","log","exp","!","π","e","abs","floor","ceil","(",")"]
+ private let functionNames = Set(["sin","cos","tan","asin","acos","atan","sinh","cosh","tanh","sqrt","cbrt","ln","log","exp","abs","floor","ceil"])
+ private let operators = Set(["÷","×","−","+","="])
+ private let controls = Set(["AC","±","%"])
+ var body:some View {
   NavigationStack {
-   ScrollView {
-    VStack(alignment:.leading,spacing:20) {
-     Picker("Calculator mode",selection:$keypad) {
-      ForEach(Keypad.allCases,id:\.self){Text($0.rawValue).tag($0)}
-     }.pickerStyle(.segmented)
-     if keypad == .scientific {
-      Picker("Angle unit",selection:$degrees) { Text("Radians").tag(false); Text("Degrees").tag(true) }.pickerStyle(.segmented)
-     }
-     VStack(alignment:.trailing,spacing:12) {
-      TextField("Enter expression",text:$expression).font(.title2.monospaced()).multilineTextAlignment(.trailing)
-       .autocorrectionDisabled().textInputAutocapitalization(.never).focused($editing).submitLabel(.done)
-       .onSubmit { calculate(); editing = false }
-       .accessibilityLabel("Mathematical expression")
-      if let error = error {
-       Label(error,systemImage:"exclamationmark.circle").font(.body).foregroundStyle(.red).frame(maxWidth:.infinity,alignment:.trailing)
-        .accessibilityLabel("Calculation error: "+error)
-      } else {
-       Text(answer ?? "0").font(.system(.largeTitle,design:.rounded).weight(.medium)).monospacedDigit()
-        .minimumScaleFactor(0.5).lineLimit(3).textSelection(.enabled)
-        .accessibilityLabel("Result: "+(answer ?? "0"))
-        .frame(maxWidth:.infinity,alignment:.trailing)
+   GeometryReader { geometry in
+    let width = min(max(0,geometry.size.width-32),420)
+    let diameter = min(94,max(44,(width-30)/4))
+    ScrollView {
+     VStack(spacing:12) {
+      display.frame(minHeight:scientific ? 108 : 132,alignment:.bottomTrailing)
+      if scientific { scientificPanel }
+      VStack(spacing:10) {
+       ForEach(rows.indices,id:\.self) { index in
+        HStack(spacing:10) {
+         ForEach(rows[index],id:\.self) { key in roundKey(key,diameter:diameter) }
+        }
+       }
       }
-      if let answer = answer {
-       HStack {
-        Spacer()
-        Button { expression=answer } label: { Label("Use result",systemImage:"arrow.turn.down.left") }
-         .labelStyle(.iconOnly).accessibilityLabel("Use result as expression")
-        ShareLink(item:answer).labelStyle(.iconOnly).accessibilityLabel("Share result")
-       }.buttonStyle(.borderless)
+      if !steps.isEmpty {
+       DisclosureGroup {
+        VStack(alignment:.leading,spacing:12) {
+         ForEach(Array(steps.enumerated()),id:\.offset){ item in Text("\(item.offset+1). \(item.element)").textSelection(.enabled).frame(maxWidth:.infinity,alignment:.leading) }
+        }.padding(.vertical,8)
+       } label:{Label("Calculation steps",systemImage:"list.number").font(.headline)}
+       .padding(.vertical,8)
       }
-     }.padding().background(.regularMaterial,in:RoundedRectangle(cornerRadius:16))
-     if keypad == .scientific {
-      LazyVGrid(columns:columns,spacing:8) {
-       ForEach(scientificKeys,id:\.self){key in keyButton(key)}
-      }
-     }
-     LazyVGrid(columns:columns,spacing:8) {
-      ForEach(basicKeys,id:\.self){key in keyButton(key)}
-     }
-     if !steps.isEmpty {
-      DisclosureGroup {
-       VStack(alignment:.leading,spacing:12) {
-        ForEach(Array(steps.enumerated()),id:\.offset){item in Text("\(item.offset+1). \(item.element)").font(.body).textSelection(.enabled).frame(maxWidth:.infinity,alignment:.leading)}
-       }.padding(.vertical,8)
-      } label: { Label("Calculation steps",systemImage:"list.number").font(.headline) }
-     }
-    }.padding()
-   }.navigationTitle("Calculator")
-    .toolbar {
-     ToolbarItem(placement:.navigationBarTrailing) {
-      Button { historyPresented = true } label: { Label("History",systemImage:"clock.arrow.circlepath") }
-     }
-     ToolbarItemGroup(placement:.keyboard) {
-      Spacer()
-      Button("Done") { editing = false }
-     }
+     }.frame(maxWidth:420)
+      .frame(maxWidth:.infinity)
+      .frame(minHeight:scientific ? 0 : max(0,geometry.size.height-24),alignment:.bottom)
+      .padding(.horizontal,16).padding(.vertical,12)
     }
-    .sheet(isPresented:$historyPresented){historyView}
-    .onChange(of:expression){_ in invalidate()}
-    .onChange(of:degrees){_ in invalidate()}
+   }
+   .navigationTitle("Calculator").navigationBarTitleDisplayMode(.inline)
+   .toolbar {
+    ToolbarItem(placement:.navigationBarLeading) {
+     Menu {
+      Button { scientific=false } label:{Label("Basic",systemImage:scientific ? "circle" : "checkmark.circle")}
+      Button { scientific=true } label:{Label("Scientific",systemImage:scientific ? "checkmark.circle" : "circle")}
+     } label:{Image(systemName:"calculator").font(.title3).accessibilityLabel("Calculator mode")}
+    }
+    ToolbarItemGroup(placement:.navigationBarTrailing) {
+     Button { press("⌫") } label:{Image(systemName:"delete.left").accessibilityLabel("Delete last character")}
+     Button { historyPresented=true } label:{Image(systemName:"clock").accessibilityLabel("History")}
+    }
+    ToolbarItemGroup(placement:.keyboard) { Spacer();Button("Done"){editing=false} }
+   }
+   .sheet(isPresented:$historyPresented){historyView}
   }
  }
- @ViewBuilder private func keyButton(_ key:String)->some View {
-  if key == "=" {
-   Button { press(key) } label: { keyLabel(key) }.buttonStyle(.borderedProminent).controlSize(.large).accessibilityLabel("Equals")
-  } else {
-   Button { press(key) } label: { keyLabel(key) }.buttonStyle(.bordered).controlSize(.large).accessibilityLabel(accessibleName(key))
+ private var display:some View {
+  VStack(alignment:.trailing,spacing:8) {
+   if answer != nil || error != nil {
+    Text(expression).font(.title2).foregroundStyle(.secondary).lineLimit(2).frame(maxWidth:.infinity,alignment:.trailing).textSelection(.enabled)
+   }
+   if let error = error {
+    Text(error).font(.title3).foregroundStyle(.red).frame(maxWidth:.infinity,alignment:.trailing).accessibilityLabel("Calculation error: "+error)
+   } else if let answer = answer {
+    Text(answer).font(.system(size:76,weight:.light)).monospacedDigit().minimumScaleFactor(0.25).lineLimit(2).textSelection(.enabled).frame(maxWidth:.infinity,alignment:.trailing).accessibilityLabel("Result: "+answer)
+   } else {
+    TextField("0",text:$expression).font(.system(size:76,weight:.light)).monospacedDigit().minimumScaleFactor(0.25).multilineTextAlignment(.trailing).autocorrectionDisabled().textInputAutocapitalization(.never).focused($editing).submitLabel(.done).onSubmit{calculate();editing=false}.accessibilityLabel("Expression")
+   }
+   if let answer = answer {
+    HStack(spacing:18) {
+     Spacer()
+     Button { expression=answer;invalidate() } label:{Image(systemName:"arrow.turn.down.left").accessibilityLabel("Use result")}
+     ShareLink(item:answer).labelStyle(.iconOnly).accessibilityLabel("Share result")
+    }.font(.subheadline)
+   }
+  }.padding(.horizontal,4)
+ }
+ private var scientificPanel:some View {
+  VStack(spacing:10) {
+   Picker("Angle unit",selection:$degrees){Text("Rad").tag(false);Text("Deg").tag(true)}.pickerStyle(.segmented).onChange(of:degrees){_ in invalidate()}
+   LazyVGrid(columns:Array(repeating:GridItem(.flexible(),spacing:6),count:4),spacing:6) {
+    ForEach(functions,id:\.self){key in
+     Button{press(key)}label:{Text(key).font(.body).lineLimit(1).minimumScaleFactor(0.65).frame(maxWidth:.infinity,minHeight:44).background(numberFill,in:Capsule())}.buttonStyle(KeyPressStyle()).foregroundStyle(Color.primary).accessibilityLabel(accessibleName(key))
+    }
+   }
   }
  }
- private func keyLabel(_ key:String)->some View {
-  Text(key).font(.system(.body,design:.rounded).weight(.medium)).minimumScaleFactor(0.65).lineLimit(1).frame(maxWidth:.infinity,minHeight:44)
+ private var numberFill:Color { scheme == .dark ? Color(uiColor:.systemGray5) : Color(uiColor:.systemGray6) }
+ private var controlFill:Color { scheme == .dark ? Color(uiColor:.systemGray3) : Color(uiColor:.systemGray4) }
+ private func roundKey(_ key:String,diameter:CGFloat)->some View {
+  Button { press(key) } label:{
+   Text(key).font(.system(size:diameter*0.43,weight:.regular)).minimumScaleFactor(0.5).lineLimit(1)
+    .foregroundStyle(operators.contains(key) ? Color.white : Color.primary)
+    .frame(width:diameter,height:diameter)
+    .background(operators.contains(key) ? Color(uiColor:.systemOrange) : controls.contains(key) ? controlFill : numberFill,in:Circle())
+    .contentShape(Circle())
+  }.buttonStyle(KeyPressStyle()).accessibilityLabel(accessibleName(key))
  }
  private func accessibleName(_ key:String)->String {
   switch key {
-  case "AC": return "Clear all"
-  case "⌫": return "Delete last character"
-  case "÷": return "Divide"
-  case "×": return "Multiply"
-  case "−": return "Subtract"
-  case "+": return "Add"
-  case "^": return "Power"
-  case "!": return "Factorial"
-  case "(": return "Open parenthesis"
-  case ")": return "Close parenthesis"
-  case "π": return "Pi"
-  case ".": return "Decimal point"
-  default: return key
+  case "AC":return "Clear all"
+  case "±":return "Change sign of expression"
+  case "%":return "Divide expression by one hundred"
+  case "()":return "Insert parenthesis"
+  case "⌫":return "Delete last character"
+  case "÷":return "Divide"
+  case "×":return "Multiply"
+  case "−":return "Subtract"
+  case "+":return "Add"
+  case "=":return "Equals"
+  case "^":return "Power"
+  case "!":return "Factorial"
+  case "(":return "Open parenthesis"
+  case ")":return "Close parenthesis"
+  case "π":return "Pi"
+  case ".":return "Decimal point"
+  default:return key
   }
  }
  private func press(_ key:String) {
-  editing = false
+  editing=false
+  if key=="AC"{expression="";invalidate();return}
+  if key=="="{calculate();return}
+  if let previous=answer {
+   expression=(operators.contains(key) || ["±","%","!","^","⌫"].contains(key)) ? previous : ""
+  }
+  invalidate()
   switch key {
-  case "AC": expression = ""; invalidate()
-  case "⌫": if !expression.isEmpty { expression.removeLast() }
-  case "=": calculate()
-  default: expression += functions.contains(key) ? key+"(" : key
+  case "⌫":if !expression.isEmpty{expression.removeLast()}
+  case "±":if !expression.isEmpty{expression="-("+expression+")"}
+  case "%":if !expression.isEmpty{expression="("+expression+")/100"}
+  case "()":
+   let opens=expression.filter{$0=="("}.count, closes=expression.filter{$0==")"}.count
+   if opens>closes,let last=expression.last,last.isNumber || last==")" || last=="π" || last=="e" || last=="!" {expression+=")"}
+   else {if let last=expression.last,last.isNumber || last==")" || last=="π" || last=="e" || last=="!"{expression+="×"};expression+="("}
+  default:expression += functionNames.contains(key) ? key+"(" : key
   }
  }
  private func invalidate(){answer=nil;error=nil;steps=[]}
  private func calculate() {
+  guard !expression.isEmpty else{return}
   invalidate()
   do {
-   let result = try Engine.solve(expression,degrees:degrees)
-   let formatted = String(format:"%.12g",result.value)
-   // Keep complete history records rather than truncating an expression mid-line.
-   let line = expression.replacingOccurrences(of:"\n",with:" ")+" = "+formatted
-   let previous = history.split(separator:"\n").prefix(99).map(String.init)
-   history = ([line]+previous).joined(separator:"\n")
+   let result=try Engine.solve(expression,degrees:degrees)
+   let formatted=String(format:"%.12g",result.value)
+   let line=expression.replacingOccurrences(of:"\n",with:" ")+" = "+formatted
+   let previous=history.split(separator:"\n").prefix(99).map(String.init)
+   history=([line]+previous).joined(separator:"\n")
    answer=formatted;steps=result.steps
-  } catch { self.error = error.localizedDescription }
+  }catch{self.error=error.localizedDescription}
  }
  private var historyView:some View {
   NavigationStack {
@@ -146,5 +177,12 @@ struct CalculatorView: View {
      Button("Cancel",role:.cancel){}
     }
   }
+ }
+}
+
+private struct KeyPressStyle:ButtonStyle {
+ @Environment(\.accessibilityReduceMotion) private var reduceMotion
+ func makeBody(configuration:Configuration)->some View {
+  configuration.label.opacity(configuration.isPressed ? 0.65 : 1).scaleEffect(configuration.isPressed && !reduceMotion ? 0.96 : 1)
  }
 }
