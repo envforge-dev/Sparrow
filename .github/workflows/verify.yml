@@ -1,11 +1,27 @@
 name: MathForge verification
 on: [push, pull_request]
+permissions:
+  contents: read
 jobs:
   math:
     runs-on: macos-15
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@v4
-      - run: swift test
+      - name: Core regression tests
+        run: swift test
       - run: brew install xcodegen
       - run: xcodegen generate
-      - run: xcodebuild -project MathForge.xcodeproj -scheme MathForge -sdk iphonesimulator -configuration Debug CODE_SIGNING_ALLOWED=NO build
+      - name: Compile iOS app
+        run: xcodebuild -project MathForge.xcodeproj -scheme MathForge -sdk iphonesimulator -configuration Debug CODE_SIGNING_ALLOWED=NO build
+      - name: Native interface smoke tests
+        run: |
+          DEVICE=$(xcrun simctl list devices available -j | python3 -c 'import json,sys; d=json.load(sys.stdin)["devices"]; print(next(x["udid"] for r in sorted(d,reverse=True) if ".iOS-" in r for x in d[r] if x["name"].startswith("iPhone")))')
+          xcodebuild -project MathForge.xcodeproj -scheme MathForge -destination "platform=iOS Simulator,id=$DEVICE" -configuration Debug -parallel-testing-enabled NO -resultBundlePath MathForgeTests.xcresult CODE_SIGNING_ALLOWED=NO test
+      - name: Preserve test diagnostics
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: MathForge-ui-test-results
+          path: MathForgeTests.xcresult
+          if-no-files-found: ignore

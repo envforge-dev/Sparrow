@@ -17,8 +17,21 @@ targets:
         INFOPLIST_KEY_UILaunchScreen_Generation: YES
         INFOPLIST_KEY_CFBundleDisplayName: MathForge
         INFOPLIST_KEY_NSCameraUsageDescription: Capture a math problem to recognize and solve on your device.
+  MathForgeUITests:
+    type: bundle.ui-testing
+    platform: iOS
+    sources: [UITests]
+    dependencies:
+      - target: MathForge
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: in.mathforge.calculator.uitests
+        TEST_TARGET_NAME: MathForge
 schemes:
   MathForge:
     build:
       targets:
         MathForge: all
+    test:
+      targets:
+        - MathForgeUITests

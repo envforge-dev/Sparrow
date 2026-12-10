@@ -9,3 +9,5 @@ No claim of superiority over competing apps without comparable measurements.
 - Release gate: all automated checks pass; device smoke test and accessibility review completed; no unsupported claims about arbitrary handwritten problems.
 
 Graph regression gate: prepared evaluation must match worked evaluation; undefined samples must split the plotted path; the sample count is bounded and obsolete viewport work is cancelled. On a real device, check rapid edits, repeated panning and pinching, invalid input and asymptotes.
+
+Native UI regression gate: calculator operator precedence and chained calculations, history display, and navigation among all five primary tabs. The workflow saves XCTest result bundles for diagnosis. Simulator tests do not replace physical-device or accessibility audits.

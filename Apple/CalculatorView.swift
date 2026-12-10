@@ -59,7 +59,7 @@ struct CalculatorView: View {
     }
     ToolbarItemGroup(placement:.navigationBarTrailing) {
      Button { press("⌫") } label:{Image(systemName:"delete.left").accessibilityLabel("Delete last character")}
-     Button { historyPresented=true } label:{Image(systemName:"clock").accessibilityLabel("History")}
+     Button { historyPresented=true } label:{Image(systemName:"clock").accessibilityLabel("History")}.accessibilityIdentifier("calculator.history")
     }
     ToolbarItemGroup(placement:.keyboard) { Spacer();Button("Done"){editing=false} }
    }
@@ -74,7 +74,7 @@ struct CalculatorView: View {
    if let error = error {
     Text(error).font(.title3).foregroundStyle(.red).frame(maxWidth:.infinity,alignment:.trailing).accessibilityLabel("Calculation error: "+error)
    } else if let answer = answer {
-    Text(answer).font(.system(size:76,weight:.light)).monospacedDigit().minimumScaleFactor(0.25).lineLimit(2).textSelection(.enabled).frame(maxWidth:.infinity,alignment:.trailing).accessibilityLabel("Result: "+answer)
+    Text(answer).font(.system(size:76,weight:.light)).monospacedDigit().minimumScaleFactor(0.25).lineLimit(2).textSelection(.enabled).frame(maxWidth:.infinity,alignment:.trailing).accessibilityLabel("Result: "+answer).accessibilityIdentifier("calculator.result")
    } else {
     TextField("0",text:$expression).font(.system(size:76,weight:.light)).monospacedDigit().minimumScaleFactor(0.25).multilineTextAlignment(.trailing).autocorrectionDisabled().textInputAutocapitalization(.never).focused($editing).submitLabel(.done).onSubmit{calculate();editing=false}.accessibilityLabel("Expression")
    }
@@ -106,7 +106,7 @@ struct CalculatorView: View {
     .frame(width:diameter,height:diameter)
     .background(operators.contains(key) ? Color(uiColor:.systemOrange) : controls.contains(key) ? controlFill : numberFill,in:Circle())
     .contentShape(Circle())
-  }.buttonStyle(KeyPressStyle()).accessibilityLabel(accessibleName(key))
+  }.buttonStyle(KeyPressStyle()).accessibilityLabel(accessibleName(key)).accessibilityIdentifier("calculator.key."+key)
  }
  private func accessibleName(_ key:String)->String {
   switch key {
