@@ -23,7 +23,7 @@ struct SolverView: View {
   case .binomial: return "Trials n, successes k, probability p (0 to 1)"
   case .normal: return "Mean, standard deviation, observed value"
   case .equation: return "Equation in x, degree at most two"
-  case .symbolicDerivative: return "Polynomial or elementary expression, e.g. sin(x^2), exp(3x), ln(x)"
+  case .symbolicDerivative: return "Expression in x, e.g. x*sin(x), sin(exp(x)), (x+1)/(x-1). Radians."
   case .expand,.antiderivative: return "Polynomial in x, e.g. (x+2)^2"
   }
  }
@@ -44,8 +44,8 @@ struct SolverView: View {
      Button("Solve",action:solve)
     }
     if let result = result {
-     Section("Result") { Text(result.answer).font(.title2).textSelection(.enabled) }
-     Section("Explanation") { ForEach(Array(result.steps.enumerated()),id:\.offset) { item in Text("\(item.offset+1). \(item.element)") } }
+     Section("Result") { Text(result.answer).font(.title2).textSelection(.enabled); ShareLink(item: input+"\n"+result.answer+"\n"+result.steps.joined(separator:"\n")) }
+     Section("Explanation") { ForEach(Array(result.steps.enumerated()),id:\.offset) { item in Text("\(item.offset+1). \(item.element)").textSelection(.enabled) } }
     }
     if !error.isEmpty { Section("Unable to solve") { Text(error).foregroundStyle(.secondary) } }
    }.navigationTitle("Solver").onChange(of:mode) { _ in result = nil; error = ""; input = "" }
@@ -59,7 +59,7 @@ struct SolverView: View {
    case .fraction: result = try ExactFractions.solve(input); return
    case .equation: result = try Equation.solve(input); return
    case .expand: result = try Symbolic.expand(input); return
-   case .symbolicDerivative: result = try ElementaryDerivative.solve(input); return
+   case .symbolicDerivative: result = try ExpressionDerivative.solve(input); return
    case .antiderivative: result = try Symbolic.antiderivative(input); return
    default: break
    }

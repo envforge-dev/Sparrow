@@ -18,3 +18,5 @@ Engineering tools: ten unit categories, an offline reference of exact SI definin
 Symbolic differentiation also handles one elementary outer function (sin, cos, tan, exp, ln, log, sqrt, sinh, cosh, tanh) of a bounded polynomial using the chain rule, with domain notes. General expression trees, arbitrary nested functions, symbolic integration of non-polynomials, and general CAS are not supported.
 
 Graphing uses bounded background sampling with cancellation, cached points, and trace-free evaluation of prepared input. It remains a sampled plot, not a formal discontinuity detector. No measured performance claim is made until device benchmarks are run.
+
+The Solver now uses a bounded expression-tree differentiator for sums, differences, products, quotients, constant powers and nested supported elementary functions. It emits rule-specific explanations and calculator-compatible explicit multiplication. Variable exponents, nonsmooth functions and general symbolic integration are not supported. Original domain restrictions remain in effect.
