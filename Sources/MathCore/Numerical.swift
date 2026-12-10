@@ -3,7 +3,8 @@ import Foundation
 public enum Numerical {
  public static func root(_ expression:String,lower:Double,upper:Double)throws->WorkedResult {
   guard lower.isFinite,upper.isFinite,lower<upper,(upper-lower).isFinite else{throw MathError.invalid}
-  func evaluate(_ x:Double)throws->Double{try Engine.solve(expression,x:x).value}
+  let evaluator=try Engine.prepare(expression)
+  func evaluate(_ x:Double)throws->Double{try evaluator.evaluate(x:x)}
   var a=lower,b=upper,fa=try evaluate(a)
   let fb=try evaluate(b)
   func output(_ x:Double,_ y:Double,_ count:Int)->WorkedResult {
@@ -28,10 +29,11 @@ public enum Numerical {
  public static func secondDerivative(_ expression:String,at x:Double)throws->WorkedResult{
   guard x.isFinite else{throw MathError.invalid}
   let h=1e-3*max(1,abs(x))
+  let evaluator=try Engine.prepare(expression)
+  let middle=try evaluator.evaluate(x:x)
   func estimate(_ delta:Double)throws->Double{
-   let left=try Engine.solve(expression,x:x-delta).value
-   let middle=try Engine.solve(expression,x:x).value
-   let right=try Engine.solve(expression,x:x+delta).value
+   let left=try evaluator.evaluate(x:x-delta)
+   let right=try evaluator.evaluate(x:x+delta)
    let v=((right-middle)-(middle-left))/delta/delta
    guard v.isFinite else{throw MathError.domain}
    return v

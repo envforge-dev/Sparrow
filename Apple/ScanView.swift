@@ -113,23 +113,26 @@ struct ScanView: View {
  private func cancelRecognition(){requestID=UUID();recognitionTask?.cancel();recognitionTask=nil;busy=false}
  private func recognize(_ image:UIImage){
   cancelRecognition()
-  preview=image;recognized="";result=nil;candidates=[];busy=true;status=""
+  preview=nil;recognized="";result=nil;candidates=[];busy=true;status=""
   let id=UUID();requestID=id
   let ratio=min(1,2000/max(1,max(image.size.width,image.size.height)))
   let size=CGSize(width:max(1,image.size.width*ratio),height:max(1,image.size.height*ratio))
   let format=UIGraphicsImageRendererFormat();format.scale=1
   let upright=UIGraphicsImageRenderer(size:size,format:format).image{_ in image.draw(in:CGRect(origin:.zero,size:size))}
+  preview=upright
   guard let data=upright.jpegData(compressionQuality:0.92) else {busy=false;status="Unable to read image.";return}
   recognitionTask=Task {
-   let lines=await Task.detached(priority:.userInitiated){()->[RecognizedLine] in
+   let worker=Task.detached(priority:.userInitiated){()->[RecognizedLine] in
+    guard !Task.isCancelled else{return []}
     let request=VNRecognizeTextRequest()
     request.recognitionLevel = .accurate;request.usesLanguageCorrection=false
     do{
      try VNImageRequestHandler(data:data).perform([request])
+     guard !Task.isCancelled else{return []}
      return (request.results ?? []).sorted{a,b in
       if abs(a.boundingBox.midY-b.boundingBox.midY)>0.025{return a.boundingBox.midY>b.boundingBox.midY}
       return a.boundingBox.minX<b.boundingBox.minX
-     }.compactMap{observation in
+     }.prefix(40).compactMap{observation in
       let readings=observation.topCandidates(3)
       guard let top=readings.first else{return nil}
       let primary=PhotoProblem.normalize(top.string)
@@ -138,7 +141,8 @@ struct ScanView: View {
       return RecognizedLine(text:primary,confidence:top.confidence,alternatives:alternatives)
      }.filter{!$0.text.isEmpty}
     }catch{return []}
-   }.value
+   }
+   let lines=await withTaskCancellationHandler(operation:{await worker.value},onCancel:{worker.cancel()})
    guard !Task.isCancelled,requestID==id else{return}
    candidates=Array(lines.prefix(40));busy=false
    if candidates.count==1{recognized=candidates[0].text}

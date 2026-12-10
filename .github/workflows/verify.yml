@@ -12,6 +12,13 @@ jobs:
         run: python3 Scripts/check_brand_assets.py
       - name: Core regression tests
         run: swift test
+      - name: Release engine benchmarks
+        run: swift run -c release CalciBench > calci-benchmarks.json
+      - name: Upload benchmark report
+        uses: actions/upload-artifact@v4
+        with:
+          name: calci-engine-benchmarks
+          path: calci-benchmarks.json
       - run: brew install xcodegen
       - run: xcodegen generate
       - name: Compile iOS app

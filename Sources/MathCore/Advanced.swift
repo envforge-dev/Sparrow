@@ -50,9 +50,10 @@ public enum Advanced {
  public static func derivative(_ expression: String, at x: Double) throws -> WorkedResult {
   guard x.isFinite else { throw MathError.invalid }
   let h = max(1,abs(x))*1e-5
-  let left = try Engine.solve(expression,x:x-h).value
-  let center = try Engine.solve(expression,x:x).value
-  let right = try Engine.solve(expression,x:x+h).value
+  let evaluator = try Engine.prepare(expression)
+  let left = try evaluator.evaluate(x:x-h)
+  let center = try evaluator.evaluate(x:x)
+  let right = try evaluator.evaluate(x:x+h)
   let l = (center-left)/h, r = (right-center)/h
   guard l.isFinite,r.isFinite,abs(l-r) <= 0.001*max(1,max(abs(l),abs(r))) else { throw MathError.domain }
   let v = (right-left)/(2*h)
@@ -63,9 +64,10 @@ public enum Advanced {
   guard a.isFinite,b.isFinite else { throw MathError.invalid }
   let n = 512, h = (b-a)/Double(n)
   guard h.isFinite else { throw MathError.domain }
+  let evaluator = try Engine.prepare(expression)
   var sum = 0.0
   for i in 0...n {
-   let y = try Engine.solve(expression,x:a+Double(i)*h).value
+   let y = try evaluator.evaluate(x:a+Double(i)*h)
    sum += y*Double(i == 0 || i == n ? 1 : (i % 2 == 0 ? 2 : 4))
   }
   let v = sum*h/3

@@ -26,3 +26,5 @@ Handwriting input uses a native PencilKit canvas and Apple Vision recognition, w
 Branding: an original opaque 1024×1024 app icon in the native asset catalog, and a static system-background launch storyboard that transitions directly to the calculator. No artificial splash delay. CI validates the PNG and compiled app metadata.
 
 The Calci icon uses the approved four-key silver and orange design direction, rendered as an opaque full-size asset with iOS applying corner masking. It is an original recreation of the concept, not a crop of the presentation mockup. Name clearance and physical-device appearance verification remain release tasks.
+
+Performance: run `swift run -c release CalciBench` for reproducible engine timings; see PERFORMANCE.md for the device measurement protocol. Numerical solvers reuse prepared expressions and scan previews retain the bounded-size image. No device performance measurements have been claimed.
