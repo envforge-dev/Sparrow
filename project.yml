@@ -1,0 +1,35 @@
+name: Sparrowspoon
+options:
+  deploymentTarget:
+    iOS: "16.0"
+    macOS: "13.0"
+settings:
+  base:
+    SWIFT_VERSION: "5.0"
+    GENERATE_INFOPLIST_FILE: YES
+targets:
+  Sparrowspoon:
+    type: application
+    platform: iOS
+    sources: [Apple]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: in.sparrowspoon.customer
+        INFOPLIST_KEY_UILaunchScreen_Generation: YES
+        INFOPLIST_KEY_LSApplicationCategoryType: public.app-category.food-and-drink
+  SparrowspoonOps:
+    type: application
+    platform: macOS
+    sources: [Apple]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: in.sparrowspoon.operations
+schemes:
+  Sparrowspoon:
+    build:
+      targets:
+        Sparrowspoon: all
+  SparrowspoonOps:
+    build:
+      targets:
+        SparrowspoonOps: all

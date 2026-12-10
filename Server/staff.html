@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Sparrowspoon staff pickup</title>
+<style>
+*{box-sizing:border-box}body{margin:0 auto;max-width:32rem;padding:2rem 1rem;background:#f7f3e8;color:#123b2d;font:1rem system-ui}
+h1{font-size:2rem}label{display:block;margin:.9rem 0}input,button{width:100%;padding:.8rem;font:inherit;border-radius:.5rem;border:1px solid #477660}
+button{background:#123b2d;color:white;cursor:pointer}output{display:block;margin-top:1rem}
+</style>
+<main>
+<h1>Gym pickup</h1>
+<form id="pickup">
+<label>Staff access token<input id="token" required type="password" autocomplete="off"></label>
+<label>Gym identifier<input id="gym" required autocapitalize="none"></label>
+<label>Pickup code<input id="code" required autocapitalize="none" autocomplete="off"></label>
+<button>Confirm handover</button>
+</form>
+<output id="status" aria-live="polite"></output>
+</main>
+<script>
+const form=document.querySelector('form');
+const status=document.querySelector('output');
+form.addEventListener('submit',async event=>{
+  event.preventDefault();
+  const button=form.querySelector('button');
+  button.disabled=true;
+  status.textContent='Checking pickup…';
+  try {
+    const response=await fetch('/v1/staff/redeem',{method:'POST',
+      headers:{'Content-Type':'application/json',Authorization:'Bearer '+document.querySelector('#token').value},
+      body:JSON.stringify({gym:document.querySelector('#gym').value.trim(),code:document.querySelector('#code').value.trim()})});
+    const data=await response.json();
+    status.textContent=response.ok?'Order collected.':data.error;
+    if(response.ok)document.querySelector('#code').value='';
+  } catch {status.textContent='Connection failed. Check order status before retrying.';}
+  finally {button.disabled=false;}
+});
+</script>
+</html>

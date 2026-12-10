@@ -1,1 +1,80 @@
-# Sparrow
+# Sparrowspoon
+
+Native SwiftUI customers on iPhone, native SwiftUI inventory on Mac,
+and gym pickup on mobile web. All use one versioned PostgreSQL API.
+
+## Local setup
+
+Create a disposable PostgreSQL database and load the schema and optional
+development fixtures.
+
+```sh
+createdb sparrowspoon_dev
+psql -X -v ON_ERROR_STOP=1 sparrowspoon_dev -f Server/schema.sql
+psql -X -v ON_ERROR_STOP=1 sparrowspoon_dev -f Server/demo.sql
+psql -X -v ON_ERROR_STOP=1 sparrowspoon_dev -f Tests/transactions.sql
+cd Server
+npm install
+cp .env.example .env
+node --env-file=.env api.mjs
+```
+
+Use Node 20.6 or later for the environment-file switch. The migration
+applies once on a new database. Demo gyms and approved demo meals are
+fixtures. Never apply demo.sql to a production database.
+
+Install XcodeGen from its official distribution, then run
+`xcodegen generate` from the repository root. Open Sparrowspoon.xcodeproj.
+Select scheme Sparrowspoon with an iPhone simulator or SparrowspoonOps
+with My Mac. Both build from the SwiftUI sources in Apple/. Configure
+the API URL using the Connection button. For the simulator and Mac use
+http://localhost:8080. For a physical iPhone use a reachable HTTPS
+staging URL. Keep merchant credentials out of the Apple targets.
+
+## Pilot credentials and test payments
+
+For isolated development, generate random 32-byte access tokens with
+`openssl rand -hex 32`. Hash each complete token without a newline using
+SHA-256. Set ACCESS_TOKENS_JSON to a JSON object keyed by each token hash.
+Values contain an id and role. Gym staff also need a gyms array.
+Supported examples are a customer with role customer, a kitchen
+operator with role kitchen, and a gym worker with role staff and gyms
+containing indiranagar. These manually provisioned pilot credentials
+are not a production customer account system.
+
+Configure test-mode Razorpay keys and a webhook secret in Server/.env.
+Point the provider's signed payment_link.paid webhook to the HTTPS
+staging endpoint /v1/razorpay/webhook. The API only starts payment links
+with test keys. Payment is accepted only when the signed webhook has
+the matching order reference, link, INR amount and captured payment
+status. A browser redirect alone cannot mark an order paid.
+
+Use the customer token in the iPhone connection panel. Choose a gym,
+add an available pack and request a pickup time. Refresh Orders after
+sandbox payment to get the pickup code. At the pickup time, open /staff,
+enter the staff token, gym identifier and pickup code. The API scopes
+redemption to that gym and consumes the code atomically. The Mac
+inventory view shows on-hand and reserved stock after refresh.
+
+## Verification and limits
+
+Tests/transactions.sql covers duplicate reservation requests, last-pack
+contention in sequence, incorrect amounts, wrong gym, duplicate
+redemption, inventory isolation, expired stock and late-payment status.
+Use a disposable development database. The SQL assertions are not a
+substitute for concurrent integration tests.
+
+Profile launch and gym menu with Product → Profile. The SwiftUI app
+registers MetricKit and logs report counts. On a supported device use
+Debug → MetricKit → Simulate MetricKit Payloads to check registration.
+Create local archives with Product → Archive, then inspect Organizer.
+Track local Instruments results separately from field reports.
+
+This is a pilot foundation. Staff operations currently provide a
+read-only inventory view and manual code handover. Remaining work
+includes staff stock transfers, recipe review, availability schedules,
+multi-product checkout, customer authentication, full nutrition and
+recipe seeds, walk-in sales, recall and waste tooling, automatic refunds
+for refund_required orders, and reporting. No live payments or App Store
+release are enabled. Use a supported Xcode and signed staging release to
+verify native builds, field telemetry and the provider sandbox end to end.
