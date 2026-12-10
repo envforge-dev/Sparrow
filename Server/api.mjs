@@ -113,7 +113,7 @@ http.createServer(async (request, response) => {
     const menu = /^\/v1\/gyms\/([a-z0-9-]+)\/menu$/.exec(pathname);
     if (request.method==='GET' && menu) {
       return send(response, 200, await result(
-        `SELECT r.id,r.name,r.collection,r.diet,r.portion_grams,r.price_paise,
+        `SELECT r.id,r.name,r.collection,r.diet,r.portion_grams,r.price_paise,r.ingredients,r.allergens,r.storage_instructions,r.nutrition,
           COALESCE(SUM(s.on_hand-s.held+COALESCE(e.quantity,0)),0)::int AS available
           FROM recipes r CROSS JOIN gyms g
           LEFT JOIN stock s ON s.recipe_id=r.id AND s.gym_id=g.id AND NOT g.paused
@@ -123,6 +123,53 @@ http.createServer(async (request, response) => {
              WHERE stock_id=s.id AND status='pending' AND expires_at <= now()
           ) e ON true
           WHERE g.id=$1 AND r.approved GROUP BY r.id ORDER BY r.name`, [menu[1]]));
+    }
+    if(request.method==='GET' && pathname==='/v1/ops/recipes') {
+      await identity(request,['admin','kitchen']);
+      return send(response,200,await result(
+        'SELECT * FROM recipes ORDER BY name,version DESC'));
+    }
+    if(request.method==='POST' && pathname==='/v1/ops/recipes') {
+      await identity(request,['admin','kitchen']);
+      const draft=json(await rawBody(request));
+      const textFields=['name','collection','diet','ingredients','allergens','storageInstructions','nutritionSource'];
+      const nutrients=['calories','protein','carbs','total_sugar','added_sugar','fat','fibre','sodium'];
+      if(typeof draft.family!=='string' || draft.family.length>48 || !slug.test(draft.family) ||
+        textFields.some(field=>typeof draft[field]!=='string' || draft[field].length>3000) ||
+        !draft.name.trim() || !draft.collection.trim() || !['Veg','Non-Veg','Egg'].includes(draft.diet) ||
+        !Number.isInteger(draft.portionGrams) || draft.portionGrams<1 || draft.portionGrams>20000 ||
+        !Number.isInteger(draft.pricePaise) || draft.pricePaise<1 || draft.pricePaise>1000000 ||
+        !draft.nutrition || typeof draft.nutrition!=='object' || Array.isArray(draft.nutrition) ||
+        Object.entries(draft.nutrition).some(([field,value])=>!nutrients.includes(field) ||
+          typeof value!=='number' || !Number.isFinite(value) || value<0 || value>100000)) {
+        problem(400,'Check recipe name, portion, price and nutrition values');
+      }
+      const db=await pool.connect();
+      try {
+        await db.query('BEGIN');
+        await db.query("SELECT pg_advisory_xact_lock(hashtextextended('recipes:' || $1::text,0))",[draft.family]);
+        const {rows:[row]}=await db.query(
+          'SELECT COALESCE(max(version),0)+1 AS version FROM recipes WHERE family_id=$1',[draft.family]);
+        const id=draft.family+'-v'+row.version;
+        const {rows:[recipe]}=await db.query(
+          `INSERT INTO recipes(id,family_id,version,name,collection,diet,portion_grams,price_paise,
+             ingredients,allergens,storage_instructions,nutrition_source,nutrition,pilot)
+           VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14) RETURNING *`,
+          [id,draft.family,row.version,draft.name.trim(),draft.collection.trim(),draft.diet,
+           draft.portionGrams,draft.pricePaise,draft.ingredients,draft.allergens,draft.storageInstructions,
+           draft.nutritionSource,JSON.stringify(draft.nutrition),draft.pilot===true]);
+        await db.query('COMMIT');
+        return send(response,201,recipe);
+      } catch(error) {
+        await db.query('ROLLBACK');
+        throw error;
+      } finally {db.release();}
+    }
+    const approve=/^\/v1\/ops\/recipes\/([a-z0-9-]{1,64})\/approve$/.exec(pathname);
+    if(request.method==='POST' && approve) {
+      const user=await identity(request,['admin']);
+      const [recipe]=await result('SELECT * FROM approve_recipe($1,$2)',[approve[1],user.id]);
+      return send(response,200,recipe);
     }
     if (request.method==='GET' && pathname==='/v1/ops/stock') {
       await identity(request,['admin','kitchen']);
@@ -176,7 +223,7 @@ http.createServer(async (request, response) => {
     if (request.method==='GET' && pathname==='/v1/orders') {
       const user=await identity(request,['customer']);
       return send(response,200,await result(
-        `SELECT id,gym_id,quantity,total_paise::integer,pickup_at,pickup_code,
+        `SELECT id,gym_id,quantity,total_paise::integer,pickup_at,pickup_code,refund_status,
           CASE WHEN status='pending' AND expires_at <= now() THEN 'expired' ELSE status END AS status
           FROM orders WHERE customer=$1 ORDER BY pickup_at DESC`,[user.id]));
     }

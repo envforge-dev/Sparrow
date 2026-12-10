@@ -14,10 +14,14 @@ psql -X -v ON_ERROR_STOP=1 sparrowspoon_dev -f Server/schema.sql
 psql -X -v ON_ERROR_STOP=1 sparrowspoon_dev -f Server/002_gym_operations.sql
 psql -X -v ON_ERROR_STOP=1 sparrowspoon_dev -f Server/003_customer_accounts.sql
 psql -X -v ON_ERROR_STOP=1 sparrowspoon_dev -f Server/004_stock_controls.sql
+psql -X -v ON_ERROR_STOP=1 sparrowspoon_dev -f Server/005_recipe_review.sql
+psql -X -v ON_ERROR_STOP=1 sparrowspoon_dev -f Server/006_refunds.sql
 psql -X -v ON_ERROR_STOP=1 sparrowspoon_dev -f Server/demo.sql
+psql -X -v ON_ERROR_STOP=1 sparrowspoon_dev -f Server/recipe-concepts.sql
 psql -X -v ON_ERROR_STOP=1 sparrowspoon_dev -f Tests/transactions.sql
 psql -X -v ON_ERROR_STOP=1 sparrowspoon_dev -f Tests/gym-operations.sql
 psql -X -v ON_ERROR_STOP=1 sparrowspoon_dev -f Tests/stock-controls.sql
+psql -X -v ON_ERROR_STOP=1 sparrowspoon_dev -f Tests/recipe-review.sql
 cd Server
 npm install
 cp .env.example .env
@@ -83,11 +87,19 @@ recording of paid in-person sales and location pause or resume with an audit rea
 The walk-in screen records an existing payment receipt. It does not collect payment.
 In Mac Inventory, select a batch and open Batch controls for waste, recall
 and affected-order lookup. Recalled batches immediately block sale and
-handover. Staff must handle paid affected orders until automated refunds
-and notifications are available. Remaining work
+handover. The test-mode refund worker queues paid recalled orders and
+processes existing late-payment refunds. On staging, schedule
+`node --env-file=.env refunds.mjs` from Server after confirming sandbox
+credentials. The worker uses a stable refund idempotency key, checks
+provider responses, and stores refund state. Staff still need to review
+failed refunds and notify affected customers.
+
+In Mac Operations, select Recipes to create a new recipe version from
+scratch or copy an existing draft. Approvals require the admin role.
+Fill all nutrient fields and the source before approving. Approval locks
+the saved version and its ID can then be used to receive stock. Remaining work
 includes staff stock transfers, recipe review, availability schedules,
-multi-product checkout, email verification, password recovery, full nutrition and
-recipe seeds, recall notifications, automatic refunds
+multi-product checkout, email verification, password recovery, production nutrition verification, recall notifications, refund review
 for refund_required orders, and reporting. No live payments or App Store
 release are enabled. Use a supported Xcode and signed staging release to
 verify native builds, field telemetry and the provider sandbox end to end.

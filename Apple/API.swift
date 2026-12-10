@@ -9,6 +9,8 @@ struct Meal: Codable, Identifiable, Hashable {
     let id, name, collection, diet: String
     let portionGrams: Int?
     let pricePaise, available: Int
+    let ingredients, allergens, storageInstructions: String?
+    let nutrition: [String: Double]?
 }
 
 struct Stock: Codable, Identifiable, Hashable {
@@ -21,7 +23,7 @@ struct Stock: Codable, Identifiable, Hashable {
 struct Order: Codable, Identifiable {
     let id, gymId, pickupAt, status: String
     let quantity, totalPaise: Int
-    let pickupCode: String?
+    let pickupCode, refundStatus: String?
 }
 
 struct StockControl: Encodable {
@@ -85,4 +87,29 @@ struct API {
         decoder.keyDecodingStrategy = .convertFromSnakeCase
         return try decoder.decode(T.self, from: data)
     }
+}
+
+
+struct RecipeVersion: Decodable, Identifiable {
+    let id, familyId, name, collection, diet: String
+    let version, pricePaise: Int
+    let portionGrams: Int?
+    let approved, pilot: Bool
+    let ingredients, allergens, storageInstructions, nutritionSource: String?
+    let nutrition: [String: Double]
+}
+
+struct RecipeDraft: Encodable {
+    var family = ""
+    var name = ""
+    var collection = "Everyday Meals"
+    var diet = "Veg"
+    var portionGrams = 300
+    var pricePaise = 19900
+    var ingredients = ""
+    var allergens = ""
+    var storageInstructions = ""
+    var nutritionSource = ""
+    var nutrition: [String: Double] = [:]
+    var pilot = false
 }

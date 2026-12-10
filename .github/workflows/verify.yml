@@ -37,6 +37,7 @@ jobs:
           psql -X -v ON_ERROR_STOP=1 "$DATABASE_URL" -f Tests/transactions.sql
           psql -X -v ON_ERROR_STOP=1 "$DATABASE_URL" -f Tests/gym-operations.sql
           psql -X -v ON_ERROR_STOP=1 "$DATABASE_URL" -f Tests/stock-controls.sql
+          psql -X -v ON_ERROR_STOP=1 "$DATABASE_URL" -f Tests/recipe-review.sql
       - run: node --test Tests/api.test.mjs
       - run: bash Tests/last-pack.sh
   swiftui:

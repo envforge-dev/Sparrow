@@ -193,6 +193,16 @@ struct ShopView: View {
                                         Text(meal.diet)
                                         if let grams = meal.portionGrams { Text("\(grams) g per pack") }
                                         Text(price(meal.pricePaise))
+                                        if let value = meal.ingredients { Text("Ingredients: \(value)") }
+                                        if let value = meal.allergens { Text("Allergens: \(value)") }
+                                        if let value = meal.storageInstructions { Text(value) }
+                                        if let nutrients = meal.nutrition {
+                                            ForEach(nutrientFields, id: \.key) { field in
+                                                if let value = nutrients[field.key] ?? nutrients[field.camelKey] {
+                                                    Text("\(field.label): \(value.formatted()) \(field.unit)")
+                                                }
+                                            }
+                                        }
                                         Button(meal.available > 0 ? "Add to cart" : "Sold out") {
                                             cart = meal
                                             quantity = 1
@@ -249,6 +259,7 @@ struct ShopView: View {
                     ForEach(orders) { order in
                         VStack(alignment: .leading, spacing: 8) {
                             Text(order.status.replacingOccurrences(of:"_",with:" ").capitalized).font(.headline)
+                            if let refund = order.refundStatus { Text("Refund: \(refund.capitalized)") }
                             Text(price(order.totalPaise))
                             if let date = ISO8601DateFormatter().date(from: order.pickupAt)
                                 ?? fractionalDate.date(from: order.pickupAt) {
@@ -472,6 +483,7 @@ struct OperationsView: View {
     @State private var receiving = false
     @State private var selection: Stock.ID?
     @State private var controlBatch: Stock?
+    @State private var showRecipes = false
     @State private var error = ""
     @State private var loading = false
 
@@ -495,6 +507,7 @@ struct OperationsView: View {
             .navigationTitle("Gym inventory")
             .searchable(text:$query)
             .toolbar {
+                Button("Recipes") { showRecipes = true }.disabled(api.token.isEmpty)
                 Button("Receive stock") { receiving = true }.disabled(api.token.isEmpty)
                 Button("Batch controls") { controlBatch = stock.first { $0.id == selection } }
                     .disabled(selection == nil)
@@ -503,6 +516,7 @@ struct OperationsView: View {
             .sheet(isPresented: $receiving) {
                 ReceiveStockView(api: api) { await load() }
             }
+            .sheet(isPresented: $showRecipes) { RecipeReviewView(api:api) }
             .sheet(item: $controlBatch) { batch in
                 StockControlsView(api: api, batch: batch) { await load() }
             }
