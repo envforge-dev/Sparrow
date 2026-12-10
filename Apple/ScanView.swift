@@ -20,7 +20,7 @@ struct ScanView: View {
      PhotosPicker(selection:$photo,matching:.images) { Label("Choose photo",systemImage:"photo").frame(maxWidth:.infinity) }.buttonStyle(.bordered)
      Text(status).font(.caption).foregroundStyle(.secondary)
      Text("Review equation").font(.headline)
-     TextField("e.g. x²−5x+6=0",text:$recognized,axis:.vertical).textFieldStyle(.roundedBorder).autocorrectionDisabled()
+     TextField("e.g. x²−5x+6=0",text:$recognized,axis:.vertical).textFieldStyle(.roundedBorder).autocorrectionDisabled().onChange(of:recognized){_ in result = nil}
      Button("Solve") {
       do { result = try Equation.solve(recognized); status = "" }
       catch { result = nil; status = error.localizedDescription }

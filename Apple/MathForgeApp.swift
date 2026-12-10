@@ -41,26 +41,8 @@ struct Workspace: View {
    }.tabItem { Label("Calculate", systemImage: "plus.forwardslash.minus") }
    SolverView().tabItem { Label("Solver", systemImage: "function") }
    ScanView().tabItem { Label("Scan", systemImage: "viewfinder") }
-   NavigationStack {
-    VStack {
-     TextField("Function of x, e.g. x^2", text: $expression).textFieldStyle(.roundedBorder).padding()
-     Canvas { context, size in
-      let cx = size.width / 2, cy = size.height / 2
-      var axes = Path(); axes.move(to: CGPoint(x: 0,y: cy)); axes.addLine(to: CGPoint(x: size.width,y: cy)); axes.move(to: CGPoint(x: cx,y: 0)); axes.addLine(to: CGPoint(x: cx,y: size.height))
-      context.stroke(axes, with: .color(.secondary))
-      var curve = Path(); var previous: CGPoint?
-      for pixel in 0..<max(0, Int(size.width)) {
-       let x = Double((CGFloat(pixel)-cx)/30)
-       guard let y = try? Engine.solve(expression, degrees: degrees, x: x).value, abs(y) < 10000 else { previous = nil; continue }
-       let point = CGPoint(x: CGFloat(pixel), y: cy-CGFloat(y)*30)
-       if let last = previous, abs(last.y-point.y) < size.height { curve.addLine(to: point) } else { curve.move(to: point) }
-       previous = point
-      }
-      context.stroke(curve, with: .color(.purple), lineWidth: 2)
-     }.padding()
-     Text("30 points per unit · real-valued functions").font(.caption)
-    }.navigationTitle("Graph")
-   }.tabItem { Label("Graph", systemImage: "chart.xyaxis.line") }
+   GraphView().tabItem { Label("Graph", systemImage: "chart.xyaxis.line") }
+   TutorView().tabItem { Label("Learn", systemImage: "graduationcap") }
    NavigationStack {
     List {
      ForEach(Array(history.split(separator: "\n").enumerated()), id: \.offset) { item in Text(String(item.element)) }
