@@ -148,11 +148,40 @@ struct ShopView: View {
     @State private var search = ""
     @State private var error = ""
     @State private var tab = 0
-    @State private var cart: Meal?
-    @State private var quantity = 1
+    @State private var cart: [CartLine] = []
     @State private var pickup = Date().addingTimeInterval(900)
     @State private var attempt: Reservation?
     @State private var checkingOut = false
+
+    private struct CartLine: Identifiable {
+        let meal: Meal
+        var quantity: Int
+        var id: String { meal.id }
+    }
+
+    private var packCount: Int { cart.reduce(0) { $0 + $1.quantity } }
+
+    private func currentMeal(_ id: String) -> Meal? {
+        guard menuGym == selection else { return nil }
+        return meals.first { $0.id == id }
+    }
+
+    private var cartReady: Bool {
+        !selection.isEmpty && menuGym == selection && !loading && !cart.isEmpty
+            && cart.allSatisfy { (currentMeal($0.id)?.available ?? 0) >= $0.quantity }
+    }
+
+    private func add(_ meal: Meal) {
+        guard packCount < 20, !checkingOut, currentMeal(meal.id) != nil else { return }
+        if let index = cart.firstIndex(where: { $0.id == meal.id }) {
+            guard cart[index].quantity < meal.available else { return }
+            cart[index].quantity += 1
+        } else {
+            if cart.isEmpty { pickup = Date().addingTimeInterval(900) }
+            cart.append(CartLine(meal:meal,quantity:1))
+        }
+        tab = 1
+    }
 
     private var visibleMeals: [Meal] {
         guard menuGym == selection else { return [] }
@@ -171,7 +200,7 @@ struct ShopView: View {
                         Picker("Gym", selection: $selection) {
                             Text("Select a gym").tag("")
                             ForEach(gyms) { gym in Text(gym.name).tag(gym.id) }
-                        }
+                        }.disabled(checkingOut)
                         if let gym = gyms.first(where: { $0.id == selection }) {
                             Text(gym.address)
                             Text(gym.hours)
@@ -203,15 +232,10 @@ struct ShopView: View {
                                                 }
                                             }
                                         }
-                                        Button(meal.available > 0 ? "Add to cart" : "Sold out") {
-                                            cart = meal
-                                            quantity = 1
-                                            pickup = Date().addingTimeInterval(900)
-                                            attempt = nil
-                                            tab = 1
-                                        }
-                                        .buttonStyle(.borderedProminent)
-                                        .disabled(meal.available == 0)
+                                        Button(meal.available > 0 ? "Add to cart" : "Sold out") { add(meal) }
+                                            .buttonStyle(.borderedProminent)
+                                            .disabled(checkingOut || packCount >= 20 || meal.available <=
+                                                (cart.first { $0.id == meal.id }?.quantity ?? 0))
                                         Spacer()
                                     }.padding()
                                 } label: {
@@ -229,25 +253,44 @@ struct ShopView: View {
                 .searchable(text: $search, prompt: "Find a meal or dietary category")
                 .refreshable { await load() }
                 .task(id: selection) { await load() }
-                .onChange(of: selection) { _ in cart = nil; attempt = nil }
             }
             .tabItem { Label("Menu", systemImage: "fork.knife") }.tag(0)
             NavigationStack {
                 Form {
-                    if let meal = cart {
-                        Text(meal.name).font(.headline)
-                        Stepper("Quantity: \(quantity)", value: $quantity, in: 1...max(1,min(20,meal.available)))
+                    if cart.isEmpty {
+                        Text("Your cart is empty")
+                    } else {
+                        if let gym = gyms.first(where: { $0.id == selection }) { Text(gym.name).font(.headline) }
+                        if !cartReady { Text("Review availability at the selected gym before checking out.") }
+                        ForEach(cart) { line in
+                            let current = currentMeal(line.id)
+                            VStack(alignment: .leading, spacing: 8) {
+                                Text(line.meal.name).font(.headline)
+                                Text(price((current?.pricePaise ?? line.meal.pricePaise) * line.quantity))
+                                if (current?.available ?? 0) < line.quantity {
+                                    Text("Only \(current?.available ?? 0) available here").foregroundStyle(.red)
+                                }
+                                HStack {
+                                    Button { adjust(line.id, by: -1) } label: { Label("Fewer", systemImage:"minus") }
+                                        .disabled(checkingOut || line.quantity <= 1)
+                                    Text("\(line.quantity)")
+                                    Button { adjust(line.id, by: 1) } label: { Label("More", systemImage:"plus") }
+                                        .disabled(checkingOut || packCount >= 20 || (current?.available ?? 0) <= line.quantity)
+                                    Spacer()
+                                    Button("Remove", role: .destructive) { cart.removeAll { $0.id == line.id } }
+                                        .disabled(checkingOut)
+                                }.buttonStyle(.borderless)
+                            }
+                        }
                         DatePicker("Requested pickup", selection: $pickup,
                             in: Date()...Date().addingTimeInterval(86400), displayedComponents: [.date,.hourAndMinute])
-                        Text(price(meal.pricePaise * quantity))
+                            .disabled(checkingOut)
+                        Text("Estimated total: \(price(cart.reduce(0) { $0 + (currentMeal($1.id)?.pricePaise ?? $1.meal.pricePaise) * $1.quantity }))")
                         Button(api.token.isEmpty ? "Sign in to checkout" : "Open payment checkout") {
                             if api.token.isEmpty { requestSignIn() }
-                            else { Task { await checkout(meal) } }
-                        }
-                            .disabled(checkingOut)
-                        Button("Remove meal", role: .destructive) { cart = nil; attempt = nil }
-                            .disabled(checkingOut)
-                    } else { Text("Your cart is empty") }
+                            else { Task { await checkout() } }
+                        }.disabled(checkingOut || !cartReady)
+                    }
                     if !error.isEmpty { Text(error).foregroundStyle(.red) }
                 }.navigationTitle("Cart")
             }.tabItem { Label("Cart",systemImage:"basket") }.tag(1)
@@ -261,6 +304,10 @@ struct ShopView: View {
                             Text(order.status.replacingOccurrences(of:"_",with:" ").capitalized).font(.headline)
                             if let refund = order.refundStatus { Text("Refund: \(refund.capitalized)") }
                             Text(price(order.totalPaise))
+                            ForEach(order.lines) { line in
+                                Text("\(line.quantity) × \(line.name)")
+                            }
+                            if let url = order.checkoutUrl { Link("Continue payment", destination:url) }
                             if let date = ISO8601DateFormatter().date(from: order.pickupAt)
                                 ?? fractionalDate.date(from: order.pickupAt) {
                                 Text(date.formatted())
@@ -322,22 +369,31 @@ struct ShopView: View {
         }
     }
 
-    @MainActor private func checkout(_ meal: Meal) async {
-        guard !checkingOut, !selection.isEmpty else { return }
+    private func adjust(_ id: String, by delta: Int) {
+        guard !checkingOut, let index = cart.firstIndex(where: { $0.id == id }) else { return }
+        let next = cart[index].quantity + delta
+        guard next >= 1, delta < 0 || (packCount < 20 && next <= (currentMeal(id)?.available ?? 0)) else { return }
+        cart[index].quantity = next
+    }
+
+    @MainActor private func checkout() async {
+        guard !checkingOut, cartReady else { return }
         checkingOut = true
         defer { checkingOut = false }
         let span = OSSignpostID(log: telemetry)
         os_signpost(.begin, log: telemetry, name: "Checkout", signpostID: span)
         defer { os_signpost(.end, log: telemetry, name: "Checkout", signpostID: span) }
         let date = ISO8601DateFormatter().string(from: pickup)
-        let previous = attempt
-        let key = previous?.gym == selection && previous?.recipe == meal.id
-            && previous?.quantity == quantity && previous?.pickupAt == date ? previous!.key : UUID()
-        let reservation = Reservation(gym:selection,recipe:meal.id,pickupAt:date,quantity:quantity,key:key)
+        let items = Dictionary(uniqueKeysWithValues:cart.map { ($0.id,$0.quantity) })
+        let key: UUID
+        if let previous = attempt, previous.gym == selection, previous.items == items, previous.pickupAt == date {
+            key = previous.key
+        } else { key = UUID() }
+        let reservation = Reservation(gym:selection,pickupAt:date,items:items,key:key)
         attempt = reservation
         do {
             let checkout: Checkout = try await api.request("v1/reservations",body:JSONEncoder().encode(reservation))
-            cart = nil
+            cart = []
             tab = 2
             openURL(checkout.checkoutUrl)
         } catch { self.error = error.localizedDescription }

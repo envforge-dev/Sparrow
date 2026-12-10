@@ -119,8 +119,8 @@ http.createServer(async (request, response) => {
           LEFT JOIN stock s ON s.recipe_id=r.id AND s.gym_id=g.id AND NOT g.paused
             AND NOT s.quarantined AND s.use_by > now() + interval '15 minutes'
           LEFT JOIN LATERAL (
-            SELECT sum(quantity) AS quantity FROM orders
-             WHERE stock_id=s.id AND status='pending' AND expires_at <= now()
+            SELECT sum(a.quantity) AS quantity FROM order_allocations a JOIN orders o ON o.id=a.order_id
+             WHERE a.stock_id=s.id AND o.status='pending' AND o.expires_at <= now()
           ) e ON true
           WHERE g.id=$1 AND r.approved GROUP BY r.id ORDER BY r.name`, [menu[1]]));
     }
@@ -206,7 +206,7 @@ http.createServer(async (request, response) => {
       if(request.method==='GET' && action==='affected-orders') {
         await identity(request,['admin','kitchen']);
         return send(response,200,await result(
-          'SELECT id,status,quantity,pickup_at FROM orders WHERE stock_id=$1 ORDER BY pickup_at DESC',[stockID]));
+          'SELECT o.id,o.status,a.quantity,o.pickup_at FROM order_allocations a JOIN orders o ON o.id=a.order_id WHERE a.stock_id=$1 ORDER BY o.pickup_at DESC',[stockID]));
       }
       if(request.method==='POST' && ['recall','waste'].includes(action)) {
         const user=await identity(request,['admin','kitchen']);
@@ -223,23 +223,34 @@ http.createServer(async (request, response) => {
     if (request.method==='GET' && pathname==='/v1/orders') {
       const user=await identity(request,['customer']);
       return send(response,200,await result(
-        `SELECT id,gym_id,quantity,total_paise::integer,pickup_at,pickup_code,refund_status,
-          CASE WHEN status='pending' AND expires_at <= now() THEN 'expired' ELSE status END AS status
-          FROM orders WHERE customer=$1 ORDER BY pickup_at DESC`,[user.id]));
+        `SELECT o.id,o.gym_id,o.quantity,o.total_paise::integer,o.pickup_at,o.pickup_code,o.refund_status,
+          CASE WHEN o.status='pending' AND o.expires_at>now() THEN o.checkout_url END AS checkout_url,
+          CASE WHEN o.status='pending' AND o.expires_at <= now() THEN 'expired' ELSE o.status END AS status,
+          COALESCE((SELECT jsonb_agg(jsonb_build_object('id',a.stock_id::text,'name',r.name,
+              'quantity',a.quantity,'unit_price_paise',a.unit_price_paise) ORDER BY a.stock_id)
+            FROM order_allocations a JOIN stock s ON s.id=a.stock_id JOIN recipes r ON r.id=s.recipe_id
+            WHERE a.order_id=o.id),'[]'::jsonb) AS lines
+          FROM orders o WHERE o.customer=$1 ORDER BY o.pickup_at DESC`,[user.id]));
     }
     if (request.method==='POST' && pathname==='/v1/reservations') {
       const user=await identity(request,['customer']);
-      const {gym,recipe,quantity,pickupAt,key}=json(await rawBody(request));
-      if (!slug.test(gym)||!slug.test(recipe)||!uuid.test(key)||!Number.isInteger(quantity)
-          || !Number.isFinite(Date.parse(pickupAt))) problem(400,'Invalid reservation');
+      const {gym,recipe,quantity,pickupAt,key,items}=json(await rawBody(request));
+      const basket=items===undefined && typeof recipe==='string' ? {[recipe]:quantity} : items;
+      if (typeof gym!=='string' || !slug.test(gym) || typeof key!=='string' || !uuid.test(key) ||
+          typeof pickupAt!=='string' || !Number.isFinite(Date.parse(pickupAt)) ||
+          !basket || typeof basket!=='object' || Array.isArray(basket)) problem(400,'Invalid reservation');
+      const lines=Object.entries(basket);
+      if(!lines.length || lines.length>20 || lines.some(([id,count])=>!slug.test(id) ||
+         !Number.isInteger(count) || count<1 || count>20) ||
+         lines.reduce((sum,[,count])=>sum+count,0)>20) problem(400,'Select between 1 and 20 packs');
       const {RAZORPAY_KEY_ID: id,RAZORPAY_KEY_SECRET: secret}=process.env;
       if (!id?.startsWith('rzp_test_') || !secret || !process.env.RAZORPAY_WEBHOOK_SECRET) {
         problem(503,'Sandbox checkout is not configured');
       }
       const db=await pool.connect();
       try {
-        const reservation=await db.query('SELECT * FROM reserve_pack($1,$2,$3,$4,$5,$6)',
-          [user.id,gym,recipe,quantity,pickupAt,key]);
+        const reservation=await db.query('SELECT * FROM reserve_cart($1,$2,$3,$4,$5)',
+          [user.id,gym,JSON.stringify(basket),pickupAt,key]);
         const orderID=reservation.rows[0].id;
         await db.query('BEGIN');
         await db.query("SET LOCAL lock_timeout='12s'");

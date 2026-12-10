@@ -16,12 +16,14 @@ psql -X -v ON_ERROR_STOP=1 sparrowspoon_dev -f Server/003_customer_accounts.sql
 psql -X -v ON_ERROR_STOP=1 sparrowspoon_dev -f Server/004_stock_controls.sql
 psql -X -v ON_ERROR_STOP=1 sparrowspoon_dev -f Server/005_recipe_review.sql
 psql -X -v ON_ERROR_STOP=1 sparrowspoon_dev -f Server/006_refunds.sql
+psql -X -v ON_ERROR_STOP=1 sparrowspoon_dev -f Server/007_multi_item_orders.sql
 psql -X -v ON_ERROR_STOP=1 sparrowspoon_dev -f Server/demo.sql
 psql -X -v ON_ERROR_STOP=1 sparrowspoon_dev -f Server/recipe-concepts.sql
 psql -X -v ON_ERROR_STOP=1 sparrowspoon_dev -f Tests/transactions.sql
 psql -X -v ON_ERROR_STOP=1 sparrowspoon_dev -f Tests/gym-operations.sql
 psql -X -v ON_ERROR_STOP=1 sparrowspoon_dev -f Tests/stock-controls.sql
 psql -X -v ON_ERROR_STOP=1 sparrowspoon_dev -f Tests/recipe-review.sql
+psql -X -v ON_ERROR_STOP=1 sparrowspoon_dev -f Tests/multi-item-orders.sql
 cd Server
 npm install
 cp .env.example .env
@@ -59,7 +61,7 @@ the matching order reference, link, INR amount and captured payment
 status. A browser redirect alone cannot mark an order paid.
 
 Create a customer account in the iPhone app. Choose a gym,
-add an available pack and request a pickup time. Refresh Orders after
+add up to 20 available packs across meals and request a pickup time. Refresh Orders after
 sandbox payment to get the pickup code. At the pickup time, open /staff,
 enter the staff token, select an assigned gym and enter the pickup code. The API scopes
 redemption to that gym and consumes the code atomically. The Mac inventory view shows on-hand and reserved stock after refresh.
@@ -99,7 +101,7 @@ scratch or copy an existing draft. Approvals require the admin role.
 Fill all nutrient fields and the source before approving. Approval locks
 the saved version and its ID can then be used to receive stock. Remaining work
 includes staff stock transfers, recipe review, availability schedules,
-multi-product checkout, email verification, password recovery, production nutrition verification, recall notifications, refund review
+email verification, password recovery, production nutrition verification, recall notifications, refund review
 for refund_required orders, and reporting. No live payments or App Store
 release are enabled. Use a supported Xcode and signed staging release to
 verify native builds, field telemetry and the provider sandbox end to end.

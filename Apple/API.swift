@@ -24,6 +24,13 @@ struct Order: Codable, Identifiable {
     let id, gymId, pickupAt, status: String
     let quantity, totalPaise: Int
     let pickupCode, refundStatus: String?
+    let checkoutUrl: URL?
+    let lines: [OrderLine]
+}
+
+struct OrderLine: Codable, Identifiable {
+    let id, name: String
+    let quantity, unitPricePaise: Int
 }
 
 struct StockControl: Encodable {
@@ -46,8 +53,8 @@ struct StockReceipt: Decodable {
 }
 
 struct Reservation: Codable {
-    let gym, recipe, pickupAt: String
-    let quantity: Int
+    let gym, pickupAt: String
+    let items: [String:Int]
     let key: UUID
 }
 

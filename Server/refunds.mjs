@@ -9,14 +9,13 @@ const authorization='Basic '+Buffer.from(key+':'+secret).toString('base64');
 
 async function queueRecalledOrder(db) {
   const {rows:[order]}=await db.query(
-    `SELECT o.id,o.stock_id,o.quantity FROM orders o JOIN stock s ON s.id=o.stock_id
-       WHERE o.status='paid' AND s.quarantined ORDER BY o.id LIMIT 1 FOR UPDATE OF o SKIP LOCKED`);
+    `SELECT o.id FROM orders o WHERE o.status='paid' AND EXISTS (
+       SELECT 1 FROM order_allocations a JOIN stock s ON s.id=a.stock_id
+       WHERE a.order_id=o.id AND s.quarantined
+     ) ORDER BY o.id LIMIT 1 FOR UPDATE OF o SKIP LOCKED`);
   if(!order) return false;
-  await db.query('UPDATE stock SET held=held-$2 WHERE id=$1',[order.stock_id,order.quantity]);
+  await db.query("SELECT release_order_inventory($1,'refund-worker','release_after_recall')",[order.id]);
   await db.query("UPDATE orders SET status='refund_required', pickup_code=NULL WHERE id=$1",[order.id]);
-  await db.query(`INSERT INTO stock_events(stock_id,actor,action,quantity,reason)
-    VALUES($1,'refund-worker','release_after_recall',$2,'Batch recalled before pickup')`,
-    [order.stock_id,order.quantity]);
   return true;
 }
 
