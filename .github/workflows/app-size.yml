@@ -1,0 +1,31 @@
+name: Calci measured app size
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'Apple/**'
+      - 'Sources/MathCore/**'
+      - 'Resources/**'
+      - 'project.yml'
+      - 'Scripts/report_app_size.py'
+      - '.github/workflows/app-size.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  size:
+    runs-on: macos-15
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - run: brew install xcodegen
+      - run: xcodegen generate
+      - name: Compile exact unsigned iPhone Release build
+        run: xcodebuild -project MathForge.xcodeproj -scheme MathForge -destination 'generic/platform=iOS' -configuration Release -derivedDataPath .build-device CODE_SIGNING_ALLOWED=NO build
+      - name: Measure executable and all bundled files
+        run: python3 Scripts/report_app_size.py .build-device/Build/Products/Release-iphoneos/MathForge.app --output calci-app-size.json
+      - name: Upload measured report
+        uses: actions/upload-artifact@v4
+        with:
+          name: calci-app-size-report
+          path: calci-app-size.json

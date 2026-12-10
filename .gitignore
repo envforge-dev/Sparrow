@@ -6,3 +6,5 @@ DerivedData/
 *.xcresult/
 .build-device/
 calci-benchmarks.json
+calci-app-size.json
+calci-app-size.zip
