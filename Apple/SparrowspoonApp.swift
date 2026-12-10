@@ -16,10 +16,12 @@ final class AppMetrics: NSObject, MXMetricManagerSubscriber {
         queue.async { self.logger.info("Diagnostic report count: \(count)") }
     }
 
+    #if os(iOS)
     func didReceive(_ payloads: [MXMetricPayload]) {
         let count = payloads.count
         queue.async { self.logger.info("Metric report count: \(count)") }
     }
+    #endif
 }
 
 @main
