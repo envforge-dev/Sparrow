@@ -8,12 +8,16 @@ jobs:
     timeout-minutes: 40
     steps:
       - uses: actions/checkout@v4
+      - name: Validate app icon source
+        run: python3 Scripts/check_brand_assets.py
       - name: Core regression tests
         run: swift test
       - run: brew install xcodegen
       - run: xcodegen generate
       - name: Compile iOS app
         run: xcodebuild -project MathForge.xcodeproj -scheme MathForge -sdk iphonesimulator -configuration Debug -derivedDataPath .build-ios CODE_SIGNING_ALLOWED=NO build
+      - name: Validate packaged brand assets
+        run: python3 Scripts/check_brand_assets.py .build-ios/Build/Products/Debug-iphonesimulator/MathForge.app
       - name: Validate packaged privacy manifest
         run: |
           MANIFEST=.build-ios/Build/Products/Debug-iphonesimulator/MathForge.app/PrivacyInfo.xcprivacy

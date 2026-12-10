@@ -13,6 +13,10 @@ targets:
     sources:
       - Apple
       - Sources/MathCore
+      - path: Resources/Assets.xcassets
+        buildPhase: resources
+      - path: Resources/LaunchScreen.storyboard
+        buildPhase: resources
       - path: Resources/PrivacyInfo.xcprivacy
         buildPhase: resources
     settings:
@@ -20,7 +24,9 @@ targets:
         PRODUCT_BUNDLE_IDENTIFIER: in.mathforge.calculator
         MARKETING_VERSION: 1.0.0
         CURRENT_PROJECT_VERSION: 1
-        INFOPLIST_KEY_UILaunchScreen_Generation: YES
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        INFOPLIST_KEY_UILaunchStoryboardName: LaunchScreen
+        INFOPLIST_KEY_UILaunchScreen_Generation: NO
         INFOPLIST_KEY_CFBundleDisplayName: MathForge
         INFOPLIST_KEY_NSCameraUsageDescription: Capture a math problem to recognize and solve on your device.
   MathForgeUITests:
