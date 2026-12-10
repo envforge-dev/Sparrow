@@ -2,6 +2,7 @@ import http from 'node:http';
 import {createHash,createHmac,timingSafeEqual,randomBytes,scrypt} from 'node:crypto';
 import {promisify} from 'node:util';
 import pg from 'pg';
+import {findOrCreatePaymentLink} from './payment-links.mjs';
 
 if (!process.env.DATABASE_URL) throw new Error('DATABASE_URL is required');
 const pool = new pg.Pool({connectionString: process.env.DATABASE_URL});
@@ -276,21 +277,10 @@ http.createServer(async (request, response) => {
           'SELECT *, expires_at > now() AS hold_active FROM orders WHERE id=$1 FOR UPDATE',[orderID]);
         if (!order.hold_active || order.status!=='pending') problem(409,'Checkout is no longer open');
         if (!order.checkout_url) {
-          const provider=await fetch('https://api.razorpay.com/v1/payment_links',{
-            method:'POST',signal:AbortSignal.timeout(8000),
-            headers:{Authorization:'Basic '+Buffer.from(id+':'+secret).toString('base64'),
-              'Content-Type':'application/json'},
-            body:JSON.stringify({amount:Number(order.total_paise),currency:'INR',
-              accept_partial:false, reference_id:order.id,description:'Sparrowspoon gym pickup',
-              expire_by:Math.floor(new Date(order.expires_at).getTime()/1000)})});
-          if(!provider.ok) problem(502,'Payment service could not create a checkout link');
-          const link=await provider.json();
-          const url=new URL(link.short_url);
-          if(url.protocol!=='https:' || !['rzp.io','razorpay.com'].some(domain =>
-            url.hostname===domain || url.hostname.endsWith('.'+domain))) problem(502,'Invalid payment link');
+          const link=await findOrCreatePaymentLink(order,{id,secret});
           await db.query('UPDATE orders SET provider_link=$2,checkout_url=$3 WHERE id=$1',
-            [order.id,link.id,url.href]);
-          order.checkout_url=url.href;
+            [order.id,link.id,link.url]);
+          order.checkout_url=link.url;
         }
         await db.query('COMMIT');
         return send(response,200,{id:order.id, checkout_url:order.checkout_url});

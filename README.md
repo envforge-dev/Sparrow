@@ -60,7 +60,9 @@ Point the provider's signed payment_link.paid webhook to the HTTPS
 staging endpoint /v1/razorpay/webhook. The API only starts payment links
 with test keys. Payment is accepted only when the signed webhook has
 the matching order reference, link, INR amount and captured payment
-status. A browser redirect alone cannot mark an order paid.
+status. A browser redirect alone cannot mark an order paid. Checkout
+looks up the order reference before creating a link so a retry can recover
+a provider link if the previous response was lost.
 
 Create a customer account in the iPhone app. Choose a gym,
 add up to 20 available packs across meals and select a listed pickup window. Refresh Orders after

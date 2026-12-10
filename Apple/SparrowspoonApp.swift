@@ -140,6 +140,7 @@ struct ShopView: View {
     let requestSignIn: () -> Void
     @AppStorage("selected-gym") private var selection = ""
     @Environment(\.openURL) private var openURL
+    @Environment(\.scenePhase) private var scenePhase
     @State private var gyms: [Gym] = []
     @State private var meals: [Meal] = []
     @State private var orders: [Order] = []
@@ -295,7 +296,7 @@ struct ShopView: View {
                         Button(api.token.isEmpty ? "Sign in to checkout" : "Open payment checkout") {
                             if api.token.isEmpty { requestSignIn() }
                             else { Task { await checkout() } }
-                        }.disabled(checkingOut || !cartReady || !slots.contains { $0.startAt == pickup })
+                        }.disabled(checkingOut || !cartReady || !slots.contains(where: { $0.startAt == pickup }))
                     }
                     if !error.isEmpty { Text(error).foregroundStyle(.red) }
                 }.navigationTitle("Cart")
@@ -329,6 +330,9 @@ struct ShopView: View {
         }.onChange(of: tab) { value in
             error = ""
             if value == 2 { Task { await loadOrders() } }
+        }
+        .onChange(of: scenePhase) { phase in
+            if phase == .active && tab == 2 { Task { await loadOrders() } }
         }
     }
 
