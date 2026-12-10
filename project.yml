@@ -16,6 +16,7 @@ targets:
         PRODUCT_BUNDLE_IDENTIFIER: in.mathforge.calculator
         INFOPLIST_KEY_UILaunchScreen_Generation: YES
         INFOPLIST_KEY_CFBundleDisplayName: MathForge
+        INFOPLIST_KEY_NSCameraUsageDescription: Capture a math problem to recognize and solve on your device.
 schemes:
   MathForge:
     build:

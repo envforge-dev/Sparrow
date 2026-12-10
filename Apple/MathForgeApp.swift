@@ -11,9 +11,6 @@ struct Workspace: View {
  @State private var answer = ""
  @State private var steps: [String] = []
  @State private var degrees = false
- @State private var photo: PhotosPickerItem?
- @State private var recognized = ""
- @State private var scanStatus = ""
  @AppStorage("history") private var history = ""
  let keys = ["sin","cos","tan","sqrt","log","ln","π","e","(",")","^","abs","7","8","9","÷","4","5","6","×","1","2","3","−","AC","0",".","+","⌫","="]
  var body: some View {
@@ -43,27 +40,7 @@ struct Workspace: View {
     }.navigationTitle("Calculator")
    }.tabItem { Label("Calculate", systemImage: "plus.forwardslash.minus") }
    SolverView().tabItem { Label("Solver", systemImage: "function") }
-   NavigationStack {
-    Form {
-     PhotosPicker(selection: $photo, matching: .images) { Label("Upload problem", systemImage: "photo") }
-     Text(scanStatus).foregroundStyle(.secondary)
-     TextField("Review recognized expression", text: $recognized, axis: .vertical)
-     Button("Solve") { expression = recognized; calculate() }
-     Text(answer).font(.title2)
-     ForEach(Array(steps.enumerated()), id: \.offset) { item in Text(item.element) }
-    }.navigationTitle("Scan Math")
-     .task(id: photo) {
-      guard let photo = photo else { return }
-      do {
-       guard let data = try await photo.loadTransferable(type: Data.self), let image = UIImage(data: data)?.cgImage else { throw MathError.invalid }
-       let request = VNRecognizeTextRequest()
-       request.recognitionLevel = .accurate
-       try VNImageRequestHandler(cgImage: image).perform([request])
-       recognized = (request.results ?? []).compactMap { $0.topCandidates(1).first?.string }.joined(separator: " ")
-       scanStatus = recognized.isEmpty ? "No text detected." : "Review the recognized text before solving."
-      } catch { scanStatus = error.localizedDescription }
-     }
-   }.tabItem { Label("Scan", systemImage: "viewfinder") }
+   ScanView().tabItem { Label("Scan", systemImage: "viewfinder") }
    NavigationStack {
     VStack {
      TextField("Function of x, e.g. x^2", text: $expression).textFieldStyle(.roundedBorder).padding()
