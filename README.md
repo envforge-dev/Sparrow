@@ -10,3 +10,5 @@ Polynomial coefficients use floating point and input degree is limited to 12. Eq
 SwiftUI TabView, NavigationStack, system buttons, segmented pickers, native photo/camera selection, accessibility labels and system appearance. Calculation history is available from the Calculator toolbar.
 
 Scientific mode includes arbitrary-base logarithms, permutations, combinations, GCD, LCM, signed remainder, inverse hyperbolic functions and a round operation. Chaining results uses the underlying Double rather than the shortened display text. Large combinatorics and LCM values are floating-point approximations.
+
+Extended Solver: complex addition, subtraction, multiplication and division; exact integer-coefficient quadratic factorization (bounded coefficients); binomial point probability and normal lower/upper tails. Distribution values and complex arithmetic use floating point. These are not general arbitrary-precision symbolic operations.
