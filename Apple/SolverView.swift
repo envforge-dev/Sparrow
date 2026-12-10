@@ -1,6 +1,6 @@
 import SwiftUI
 struct SolverView: View {
- enum Mode: String, CaseIterable { case quadratic = "Quadratic", linear = "Linear system", matrix = "Square matrix", fraction = "Exact fractions", stats = "Statistics", derivative = "Derivative", integral = "Integral", equation = "Equation", expand = "Expand polynomial", symbolicDerivative = "Symbolic derivative", antiderivative = "Antiderivative", factor = "Quadratic factorization", complex = "Complex numbers", binomial = "Binomial probability", normal = "Normal distribution" }
+ enum Mode: String, CaseIterable { case quadratic = "Quadratic", linear = "Linear system", matrix = "Square matrix", fraction = "Exact fractions", stats = "Statistics", derivative = "Derivative", integral = "Integral", equation = "Equation", expand = "Expand polynomial", symbolicDerivative = "Symbolic derivative", antiderivative = "Antiderivative", factor = "Quadratic factorization", complex = "Complex numbers", binomial = "Binomial probability", normal = "Normal distribution", root = "Numerical root", secondDerivative = "Second derivative" }
  @State private var mode = Mode.quadratic
  @State private var input = "1,-5,6"
  @State private var function = "x^2"
@@ -16,6 +16,8 @@ struct SolverView: View {
   case .stats: return "Comma-separated observations"
   case .derivative: return "Evaluation point x"
   case .integral: return "Lower,upper bounds"
+  case .root: return "Lower,upper bounds with opposite function signs"
+  case .secondDerivative: return "Evaluation point x"
   case .factor: return "Quadratic polynomial with integer coefficients, e.g. 2x^2+5x+2"
   case .complex: return "Two complex numbers: a,b,c,d represents a+bi and c+di"
   case .binomial: return "Trials n, successes k, probability p (0 to 1)"
@@ -27,11 +29,15 @@ struct SolverView: View {
  var body: some View {
   NavigationStack {
    Form {
+    Section("Reference tools") {
+     NavigationLink { EngineeringView() } label: { Label("Unit conversion",systemImage:"arrow.left.arrow.right") }
+     NavigationLink { ConstantsView() } label: { Label("Scientific constants",systemImage:"book") }
+    }
     Section("Method") {
      Picker("Operation",selection:$mode) { ForEach(Mode.allCases,id:\.self) { Text($0.rawValue).tag($0) } }
      Text(hint).font(.caption).foregroundStyle(.secondary)
      if mode == .complex { Picker("Complex operation",selection:$complexOperation){ForEach(ComplexMath.Operation.allCases,id:\.self){Text($0.rawValue).tag($0)}}.onChange(of:complexOperation){_ in result=nil;error=""} }
-     if mode == .derivative || mode == .integral { TextField("Function of x (radians)",text:$function).autocorrectionDisabled().onChange(of:function){_ in result=nil;error=""} }
+     if [.derivative,.integral,.root,.secondDerivative].contains(mode) { TextField("Function of x (radians)",text:$function).autocorrectionDisabled().onChange(of:function){_ in result=nil;error=""} }
      TextField("Values",text:$input,axis:.vertical).autocorrectionDisabled().textInputAutocapitalization(.never).onChange(of:input){_ in result=nil;error=""}
      Button("Solve",action:solve)
     }
@@ -68,6 +74,8 @@ struct SolverView: View {
    case .normal: guard values.count==3 else{throw MathError.invalid};result=try Probability.normal(values[0],values[1],values[2])
    case .factor,.fraction,.equation,.expand,.symbolicDerivative,.antiderivative: throw MathError.invalid
    case .stats: result = try Advanced.statistics(values)
+   case .root: guard values.count==2 else{throw MathError.invalid};result=try Numerical.root(function,lower:values[0],upper:values[1])
+   case .secondDerivative: guard values.count==1 else{throw MathError.invalid};result=try Numerical.secondDerivative(function,at:values[0])
    case .derivative: guard values.count == 1 else { throw MathError.invalid }; result = try Advanced.derivative(function,at:values[0])
    case .integral: guard values.count == 2 else { throw MathError.invalid }; result = try Advanced.integral(function,from:values[0],to:values[1])
    }
