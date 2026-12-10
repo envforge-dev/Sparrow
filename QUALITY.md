@@ -1,0 +1,9 @@
+# MathForge release scorecard
+No claim of superiority over competing apps without comparable measurements.
+- Mathematical correctness: run the core regression suite; add exact, invalid-input and boundary cases for every operation.
+- Native iOS: build the simulator target; verify on physical iPhone in light/dark appearance, with VoiceOver and large text.
+- OCR: use a consented, labeled set of printed and handwritten problems; measure expression recognition exact-match rate, solve accuracy and rejection rate separately. Do not merge distinct photographed problems.
+- Performance: measure cold launch, keypad response, OCR duration and memory on the same device and OS across competing apps.
+- Privacy: images stay on-device; no remote OCR endpoint; review camera permission and data retention.
+- Reliability: check invalid inputs, image selection races, offline mode and history behavior.
+- Release gate: all automated checks pass; device smoke test and accessibility review completed; no unsupported claims about arbitrary handwritten problems.
