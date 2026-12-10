@@ -5,6 +5,9 @@ struct TutorView: View {
  @State private var input = ""
  @State private var submitted = false
  @State private var hint = false
+ @AppStorage("adaptivePractice") private var adaptive=""
+ @State private var questionLevel=1
+ @State private var usedHint=false
  @AppStorage("practiceCorrect") private var correct = 0
  @AppStorage("practiceAttempted") private var attempted = 0
  var body: some View {
@@ -12,20 +15,29 @@ struct TutorView: View {
    ScrollView {
     VStack(alignment:.leading,spacing:20) {
      Label("Learn by doing",systemImage:"graduationcap").font(.headline)
-     Text("Practice offline with worked explanations.").foregroundStyle(.secondary)
+     Text("Practice offline with adaptive difficulty and worked explanations.").foregroundStyle(.secondary)
      HStack {
       VStack(alignment:.leading){Text("Correct").font(.caption);Text("\(correct)").font(.largeTitle.monospacedDigit())}
       Spacer()
       VStack(alignment:.leading){Text("Attempted").font(.caption);Text("\(attempted)").font(.largeTitle.monospacedDigit())}
      }.padding().background(.thinMaterial,in:RoundedRectangle(cornerRadius:20))
      Picker("Topic",selection:$topic){ForEach(PracticeTopic.allCases,id:\.self){Text($0.rawValue).tag($0)}}
+     HStack {
+      Label("Level "+String(questionLevel),systemImage:"chart.bar")
+      Spacer()
+      Text("Topic accuracy: "+topicAccuracy).foregroundStyle(.secondary)
+     }.font(.subheadline)
      Text(question.prompt).font(.system(size:34,weight:.medium,design:.rounded)).frame(maxWidth:.infinity,minHeight:100).background(.thinMaterial,in:RoundedRectangle(cornerRadius:20))
      TextField("Your answer",text:$input).textFieldStyle(.roundedBorder).autocorrectionDisabled().disabled(submitted)
      Button("Check answer"){
       guard !submitted else{return}
-      submitted=true;attempted+=1;if question.accepts(input){correct+=1}
+      submitted=true;let accepted=question.accepts(input)
+      if attempted<Int.max{attempted+=1};if accepted && correct<Int.max{correct+=1}
+      var profile=AdaptivePractice.decode(adaptive)
+      profile.record(topic:topic,correct:accepted,usedHint:usedHint)
+      adaptive=profile.encoded()
      }.buttonStyle(.borderedProminent).disabled(input.isEmpty || submitted)
-     Button(hint ? "Hide hint" : "Show hint"){hint.toggle()}.buttonStyle(.bordered)
+     Button(hint ? "Hide hint" : "Show hint"){hint.toggle();if hint{usedHint=true}}.buttonStyle(.bordered).disabled(submitted)
      if hint { Text(question.hint).foregroundStyle(.secondary) }
      if submitted {
       Label(question.accepts(input) ? "Correct!" : "Review the solution",systemImage:question.accepts(input) ? "checkmark.circle" : "book").font(.headline)
@@ -33,8 +45,17 @@ struct TutorView: View {
      }
      Button("Next question"){next()}.buttonStyle(.bordered)
     }.padding()
-   }.navigationTitle("Learn").onChange(of:topic){_ in next()}
+   }.navigationTitle("Learn").onChange(of:topic){_ in next()}.onAppear{if !submitted{next()}}
   }
  }
- func next(){question=Practice.question(topic,a:Int.random(in:1...12),b:Int.random(in:1...12));input="";submitted=false;hint=false}
+ private var topicAccuracy:String {
+  let stats=AdaptivePractice.decode(adaptive).stats(topic)
+  return stats.attempts==0 ? "—" : String(Int(100*Double(stats.correct)/Double(stats.attempts)))+"%"
+ }
+ func next(){
+  questionLevel=AdaptivePractice.decode(adaptive).stats(topic).level
+  let range=questionLevel==1 ? 1...4 : questionLevel==2 ? 5...8 : 9...12
+  question=Practice.question(topic,a:Int.random(in:range),b:Int.random(in:range))
+  input="";submitted=false;hint=false;usedHint=false
+ }
 }

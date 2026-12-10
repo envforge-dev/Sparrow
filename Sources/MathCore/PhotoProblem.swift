@@ -3,9 +3,21 @@ import Foundation
 public enum PhotoProblem {
  public static func normalize(_ text:String)->String {
   var s=text.trimmingCharacters(in:.whitespacesAndNewlines)
-  for (from,to) in [("−","-"),("×","*"),("÷","/"),("²","^2"),("³","^3"),("⁄","/"),("∕","/"),("＝","="),("（","("),("）",")")] {
+  for (from,to) in [("−","-"),("×","*"),("÷","/"),("⁄","/"),("∕","/"),("＝","="),("（","("),("）",")")] {
    s=s.replacingOccurrences(of:from,with:to)
   }
+  // A run of superscript digits denotes one exponent, not several powers.
+  let digits:[Character:Character]=["⁰":"0","¹":"1","²":"2","³":"3","⁴":"4","⁵":"5","⁶":"6","⁷":"7","⁸":"8","⁹":"9"]
+  var normalized="", exponent=""
+  func flush(){if !exponent.isEmpty{normalized += "^("+exponent+")";exponent=""}}
+  for c in s {
+   if let digit=digits[c]{exponent.append(digit)}
+   else if c=="⁻" && exponent.isEmpty{exponent="-"}
+   else{flush();normalized.append(c)}
+  }
+  flush()
+  // Preserve the existing simple positive exponent representation.
+  s=normalized.replacingOccurrences(of:#"\^\(([0-9])\)"#,with:"^$1",options:.regularExpression)
   // Do not guess that O means zero, or that an x is a multiplication sign.
   return s
  }

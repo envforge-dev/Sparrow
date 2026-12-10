@@ -7,6 +7,7 @@ import ImageIO
 struct ScanView: View {
  @State private var photo: PhotosPickerItem?
  @State private var camera = false
+ @State private var handwriting = false
  @State private var recognized = ""
  @State private var status = ""
  @State private var result: WorkedResult?
@@ -35,6 +36,7 @@ struct ScanView: View {
        .buttonStyle(.borderedProminent).disabled(!UIImagePickerController.isSourceTypeAvailable(.camera))
       PhotosPicker(selection:$photo,matching:.images){Label("Photos",systemImage:"photo").frame(maxWidth:.infinity)}.buttonStyle(.bordered)
      }
+     Button { handwriting=true } label:{Label("Write a problem",systemImage:"pencil.tip").frame(maxWidth:.infinity)}.buttonStyle(.bordered)
      if busy { HStack{ProgressView();Text("Recognizing problem…");Spacer();Button("Cancel"){cancelRecognition()}} }
      if !status.isEmpty{Text(status).font(.subheadline).foregroundStyle(.secondary)}
      if !candidates.isEmpty {
@@ -52,6 +54,11 @@ struct ScanView: View {
           else{Image(systemName:"circle").foregroundStyle(.secondary)}
          }.frame(maxWidth:.infinity,alignment:.leading).padding(.vertical,4)
         }.buttonStyle(.bordered).accessibilityLabel("Select "+item.element.text)
+        if !item.element.alternatives.isEmpty {
+         Menu("Other possible readings") {
+          ForEach(item.element.alternatives,id:\.self){ alternative in Button(alternative){recognized=alternative;result=nil} }
+         }.font(.caption)
+        }
         if item.element.confidence<0.6{Text("Low recognition confidence — review carefully.").font(.caption).foregroundStyle(.secondary)}
        }
       }
@@ -75,10 +82,11 @@ struct ScanView: View {
        ForEach(Array(result.steps.enumerated()),id:\.offset){item in Text("\(item.offset+1). \(item.element)").textSelection(.enabled)}
       }.frame(maxWidth:.infinity,alignment:.leading)
      }
-     Text("Review every symbol. Supports individual arithmetic expressions and linear or quadratic polynomial equations in x. Stacked fractions, diagrams and word problems require manual transcription.").font(.footnote).foregroundStyle(.secondary)
+     Text("Review every symbol. Supports individual arithmetic expressions and linear or quadratic polynomial equations in x. Handwriting accuracy varies; stacked fractions, diagrams and word problems require manual transcription.").font(.footnote).foregroundStyle(.secondary)
     }.padding()
    }.navigationTitle("Scan Math")
     .sheet(isPresented:$camera){CameraCapture{image in camera=false;if let image=image{recognize(image)}}.ignoresSafeArea()}
+    .sheet(isPresented:$handwriting){HandwritingView{image in handwriting=false;recognize(image)}}
     .task(id:photo){
      guard let photo=photo else{return}
      cancelRecognition()
@@ -122,8 +130,12 @@ struct ScanView: View {
       if abs(a.boundingBox.midY-b.boundingBox.midY)>0.025{return a.boundingBox.midY>b.boundingBox.midY}
       return a.boundingBox.minX<b.boundingBox.minX
      }.compactMap{observation in
-      guard let top=observation.topCandidates(1).first else{return nil}
-      return RecognizedLine(text:PhotoProblem.normalize(top.string),confidence:top.confidence)
+      let readings=observation.topCandidates(3)
+      guard let top=readings.first else{return nil}
+      let primary=PhotoProblem.normalize(top.string)
+      var seen=Set([primary])
+      let alternatives=readings.dropFirst().map{PhotoProblem.normalize($0.string)}.filter{!$0.isEmpty && seen.insert($0).inserted}
+      return RecognizedLine(text:primary,confidence:top.confidence,alternatives:alternatives)
      }.filter{!$0.text.isEmpty}
     }catch{return []}
    }.value
@@ -137,6 +149,7 @@ struct ScanView: View {
 private struct RecognizedLine:Sendable{
  let text:String
  let confidence:Float
+ let alternatives:[String]
 }
 struct CameraCapture: UIViewControllerRepresentable {
  let completion:(UIImage?)->Void

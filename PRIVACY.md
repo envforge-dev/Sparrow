@@ -13,3 +13,5 @@ This describes the current application implementation, not a guarantee of App St
 Before distribution: validate the actual signed archive, inspect the generated privacy report, review App Store privacy disclosures, confirm a public privacy-policy URL, and perform device-level network and data-retention testing. Reassess these declarations if an AI service, telemetry, accounts or any third-party SDK is introduced.
 
 Apple reference: https://developer.apple.com/documentation/technotes/tn3183-adding-required-reason-api-entries-to-your-privacy-manifest
+
+Adaptive practice stores per-topic attempt counts, correct counts, streak and level in local app preferences. Reset stored app data clears this profile as well. Handwriting strokes are held in memory and rendered locally for Vision recognition.

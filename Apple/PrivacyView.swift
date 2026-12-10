@@ -4,6 +4,7 @@ struct PrivacyView:View {
  @AppStorage("history") private var history=""
  @AppStorage("practiceCorrect") private var correct=0
  @AppStorage("practiceAttempted") private var attempted=0
+ @AppStorage("adaptivePractice") private var adaptive=""
  @AppStorage("calculatorDegrees") private var degrees=false
  @State private var confirm=false
  var body:some View {
@@ -27,7 +28,7 @@ struct PrivacyView:View {
    }
   }.navigationTitle("Privacy")
    .confirmationDialog("Reset history, practice progress and calculator preferences?",isPresented:$confirm,titleVisibility:.visible){
-    Button("Reset stored data",role:.destructive){history="";correct=0;attempted=0;degrees=false}
+    Button("Reset stored data",role:.destructive){history="";correct=0;attempted=0;adaptive="";degrees=false}
     Button("Cancel",role:.cancel){}
    }
  }

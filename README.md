@@ -20,3 +20,5 @@ Symbolic differentiation also handles one elementary outer function (sin, cos, t
 Graphing uses bounded background sampling with cancellation, cached points, and trace-free evaluation of prepared input. It remains a sampled plot, not a formal discontinuity detector. No measured performance claim is made until device benchmarks are run.
 
 The Solver now uses a bounded expression-tree differentiator for sums, differences, products, quotients, constant powers and nested supported elementary functions. It emits rule-specific explanations and calculator-compatible explicit multiplication. Variable exponents, nonsmooth functions and general symbolic integration are not supported. Original domain restrictions remain in effect.
+
+Handwriting input uses a native PencilKit canvas and Apple Vision recognition, with alternate OCR readings and review before solving. This is not a trained mathematical handwriting model. Offline adaptive practice changes number ranges based on independent correct answers and mistakes, with per-topic progress and local reset. It is rule-based rather than a generative AI tutor.
