@@ -16,3 +16,5 @@ Extended Solver: complex addition, subtraction, multiplication and division; exa
 Engineering tools: ten unit categories, an offline reference of exact SI defining constants and conventional standard gravity, bracketed numerical roots, numerical second derivatives, and additional practice topics. Root finding requires a continuous sign-changing bracket and checks residuals; it does not enumerate all roots. Numerical differentiation assumes smooth functions. No claims of general symbolic differentiation or complete handwriting recognition.
 
 Symbolic differentiation also handles one elementary outer function (sin, cos, tan, exp, ln, log, sqrt, sinh, cosh, tanh) of a bounded polynomial using the chain rule, with domain notes. General expression trees, arbitrary nested functions, symbolic integration of non-polynomials, and general CAS are not supported.
+
+Graphing uses bounded background sampling with cancellation, cached points, and trace-free evaluation of prepared input. It remains a sampled plot, not a formal discontinuity detector. No measured performance claim is made until device benchmarks are run.

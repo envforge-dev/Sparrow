@@ -7,3 +7,5 @@ No claim of superiority over competing apps without comparable measurements.
 - Privacy: images stay on-device; no remote OCR endpoint; review camera permission and data retention.
 - Reliability: check invalid inputs, image selection races, offline mode and history behavior.
 - Release gate: all automated checks pass; device smoke test and accessibility review completed; no unsupported claims about arbitrary handwritten problems.
+
+Graph regression gate: prepared evaluation must match worked evaluation; undefined samples must split the plotted path; the sample count is bounded and obsolete viewport work is cancelled. On a real device, check rapid edits, repeated panning and pinching, invalid input and asymptotes.

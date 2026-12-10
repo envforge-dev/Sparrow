@@ -7,29 +7,43 @@ public struct Solution {
  public let value: Double
  public let steps: [String]
 }
-public enum Engine {
- public static func solve(_ expression: String, degrees: Bool = false, x: Double? = nil) throws -> Solution {
-  guard expression.count <= 512 else { throw MathError.invalid }
-  // Never silently merge two numbers or identifier fragments separated by whitespace.
-  guard expression.range(of: #"[0-9.]\s+[0-9.]|[a-zA-Z]\s+[a-zA-Z]"#, options:.regularExpression) == nil else { throw MathError.invalid }
-  var p = Parser(chars: Array(expression.lowercased().replacingOccurrences(of: "×", with: "*").replacingOccurrences(of: "÷", with: "/").replacingOccurrences(of: "−", with: "-").filter { !$0.isWhitespace }), degrees: degrees, x: x)
+public struct PreparedExpression: Sendable {
+ fileprivate let chars: [Character]
+ fileprivate let degrees: Bool
+ public func evaluate(x: Double? = nil) throws -> Double {
+  var p = Parser(chars:chars,degrees:degrees,x:x,trace:false)
   let v = try p.sum()
-  guard p.i == p.chars.count else { throw MathError.invalid }
-  guard v.isFinite else { throw MathError.domain }
-  return Solution(value: v, steps: p.steps)
+  guard p.i == p.chars.count else {throw MathError.invalid}
+  guard v.isFinite else {throw MathError.domain}
+  return v
+ }
+}
+public enum Engine {
+ public static func prepare(_ expression:String,degrees:Bool=false)throws->PreparedExpression {
+  guard expression.count<=512,expression.range(of:#"[0-9.]\s+[0-9.]|[a-zA-Z]\s+[a-zA-Z]"#,options:.regularExpression)==nil else {throw MathError.invalid}
+  return PreparedExpression(chars:Array(expression.lowercased().replacingOccurrences(of:"×",with:"*").replacingOccurrences(of:"÷",with:"/").replacingOccurrences(of:"−",with:"-").filter{!$0.isWhitespace}),degrees:degrees)
+ }
+ public static func solve(_ expression:String,degrees:Bool=false,x:Double?=nil)throws->Solution {
+  let prepared=try prepare(expression,degrees:degrees)
+  var p=Parser(chars:prepared.chars,degrees:prepared.degrees,x:x,trace:true)
+  let v=try p.sum()
+  guard p.i==p.chars.count else{throw MathError.invalid}
+  guard v.isFinite else{throw MathError.domain}
+  return Solution(value:v,steps:p.steps)
  }
 }
 private struct Parser {
  let chars: [Character]
  let degrees: Bool
  let x: Double?
+ let trace: Bool
  var i = 0
  var steps: [String] = []
  var current: Character? { i < chars.count ? chars[i] : nil }
  mutating func take(_ c: Character) -> Bool { if current == c { i += 1; return true }; return false }
  mutating func record(_ a: Double, _ op: String, _ b: Double, _ v: Double) throws -> Double {
   guard v.isFinite else { throw MathError.domain }
-  steps.append("\(a) \(op) \(b) = \(v)")
+  if trace { steps.append("\(a) \(op) \(b) = \(v)") }
   return v
  }
  mutating func sum() throws -> Double {
@@ -58,7 +72,7 @@ private struct Parser {
   while take("!") {
    guard v >= 0, v <= 170, v.rounded() == v else { throw MathError.domain }
    let n = Int(v); let f = n < 2 ? 1.0 : (2...n).reduce(1.0){$0*Double($1)}
-   steps.append("\(v)! = \(f)"); v = f
+   if trace { steps.append("\(v)! = \(f)") }; v = f
   }
   if take("^") { let b = try unary(); v = try record(v, "^", b, pow(v,b)) }
   return v
@@ -78,7 +92,7 @@ private struct Parser {
     let b = try sum()
     guard take(")") else { throw MathError.invalid }
     let v = try Scientific.binary(name,a,b)
-    steps.append("\(name)(\(a), \(b)) = \(v)")
+    if trace { steps.append("\(name)(\(a), \(b)) = \(v)") }
     return v
    }
    guard take(")") else { throw MathError.invalid }
@@ -110,7 +124,7 @@ private struct Parser {
    default: throw MathError.invalid
    }
    guard v.isFinite else { throw MathError.domain }
-   steps.append("\(name)(\(a)) = \(v)")
+   if trace { steps.append("\(name)(\(a)) = \(v)") }
    return v
   }
   let start = i
