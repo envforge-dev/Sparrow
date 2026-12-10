@@ -10,6 +10,8 @@ public struct Solution {
 public enum Engine {
  public static func solve(_ expression: String, degrees: Bool = false, x: Double? = nil) throws -> Solution {
   guard expression.count <= 512 else { throw MathError.invalid }
+  // Never silently merge two numbers or identifier fragments separated by whitespace.
+  guard expression.range(of: #"[0-9.]\s+[0-9.]|[a-zA-Z]\s+[a-zA-Z]"#, options:.regularExpression) == nil else { throw MathError.invalid }
   var p = Parser(chars: Array(expression.lowercased().replacingOccurrences(of: "×", with: "*").replacingOccurrences(of: "÷", with: "/").replacingOccurrences(of: "−", with: "-").filter { !$0.isWhitespace }), degrees: degrees, x: x)
   let v = try p.sum()
   guard p.i == p.chars.count else { throw MathError.invalid }
@@ -67,10 +69,18 @@ private struct Parser {
   if let c = current, c.isLetter {
    let start = i
    while let c = current, c.isLetter { i += 1 }
+   if String(chars[start..<i]) == "log", current == "2" { i += 1 }
    let name = String(chars[start..<i])
    if name == "pi" { return .pi }; if name == "e" { return M_E }; if name == "x", let x = x { return x }
    guard take("(") else { throw MathError.invalid }
    let a = try sum()
+   if take(",") {
+    let b = try sum()
+    guard take(")") else { throw MathError.invalid }
+    let v = try Scientific.binary(name,a,b)
+    steps.append("\(name)(\(a), \(b)) = \(v)")
+    return v
+   }
    guard take(")") else { throw MathError.invalid }
    let angle = degrees ? a * .pi / 180 : a
    let v: Double
@@ -85,6 +95,11 @@ private struct Parser {
    case "cosh": v = cosh(a)
    case "tanh": v = tanh(a)
    case "cbrt": v = cbrt(a)
+   case "asinh": v = asinh(a)
+   case "acosh": v = acosh(a)
+   case "atanh": v = atanh(a)
+   case "round": v = a.rounded()
+   case "log2": v = log2(a)
    case "floor": v = floor(a)
    case "ceil": v = ceil(a)
    case "sqrt": v = sqrt(a)

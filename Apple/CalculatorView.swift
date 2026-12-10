@@ -4,6 +4,7 @@ import UIKit
 struct CalculatorView: View {
  @State private var expression = ""
  @State private var answer: String?
+ @State private var reusableAnswer: String?
  @State private var error: String?
  @State private var steps:[String] = []
  @State private var scientific = false
@@ -14,8 +15,8 @@ struct CalculatorView: View {
  @AppStorage("history") private var history = ""
  @Environment(\.colorScheme) private var scheme
  private let rows = [["AC","±","%","÷"],["7","8","9","×"],["4","5","6","−"],["1","2","3","+"],["()","0",".","="]]
- private let functions = ["sin","cos","tan","asin","acos","atan","sinh","cosh","tanh","sqrt","cbrt","^","ln","log","exp","!","π","e","abs","floor","ceil","(",")"]
- private let functionNames = Set(["sin","cos","tan","asin","acos","atan","sinh","cosh","tanh","sqrt","cbrt","ln","log","exp","abs","floor","ceil"])
+ private let functions = ["sin","cos","tan","asin","acos","atan","sinh","cosh","tanh","sqrt","cbrt","^","ln","log","exp","!","π","e","abs","floor","ceil","log2","asinh","acosh","atanh","round","gcd","lcm","ncr","npr","mod","logbase","(",")",","]
+ private let functionNames = Set(["sin","cos","tan","asin","acos","atan","sinh","cosh","tanh","sqrt","cbrt","ln","log","exp","abs","floor","ceil","log2","asinh","acosh","atanh","round","gcd","lcm","ncr","npr","mod","logbase"])
  private let operators = Set(["÷","×","−","+","="])
  private let controls = Set(["AC","±","%"])
  var body:some View {
@@ -80,7 +81,7 @@ struct CalculatorView: View {
    if let answer = answer {
     HStack(spacing:18) {
      Spacer()
-     Button { expression=answer;invalidate() } label:{Image(systemName:"arrow.turn.down.left").accessibilityLabel("Use result")}
+     Button { expression=reusableAnswer ?? answer;invalidate() } label:{Image(systemName:"arrow.turn.down.left").accessibilityLabel("Use result")}
      ShareLink(item:answer).labelStyle(.iconOnly).accessibilityLabel("Share result")
     }.font(.subheadline)
    }
@@ -125,6 +126,10 @@ struct CalculatorView: View {
   case ")":return "Close parenthesis"
   case "π":return "Pi"
   case ".":return "Decimal point"
+  case ",":return "Function argument separator"
+  case "ncr":return "Combinations"
+  case "npr":return "Permutations"
+  case "logbase":return "Logarithm with specified base"
   default:return key
   }
  }
@@ -132,7 +137,7 @@ struct CalculatorView: View {
   editing=false
   if key=="AC"{expression="";invalidate();return}
   if key=="="{calculate();return}
-  if let previous=answer {
+  if let previous=reusableAnswer {
    expression=(operators.contains(key) || ["±","%","!","^","⌫"].contains(key)) ? previous : ""
   }
   invalidate()
@@ -147,7 +152,7 @@ struct CalculatorView: View {
   default:expression += functionNames.contains(key) ? key+"(" : key
   }
  }
- private func invalidate(){answer=nil;error=nil;steps=[]}
+ private func invalidate(){answer=nil;reusableAnswer=nil;error=nil;steps=[]}
  private func calculate() {
   guard !expression.isEmpty else{return}
   invalidate()
@@ -157,7 +162,7 @@ struct CalculatorView: View {
    let line=expression.replacingOccurrences(of:"\n",with:" ")+" = "+formatted
    let previous=history.split(separator:"\n").prefix(99).map(String.init)
    history=([line]+previous).joined(separator:"\n")
-   answer=formatted;steps=result.steps
+   answer=formatted;reusableAnswer=String(result.value);steps=result.steps
   }catch{self.error=error.localizedDescription}
  }
  private var historyView:some View {

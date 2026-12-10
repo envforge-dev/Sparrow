@@ -1,7 +1,7 @@
 import Foundation
 public enum Symbolic {
  public static func coefficients(_ input:String) throws -> [Double] {
-  guard input.count <= 512 else { throw MathError.invalid }
+  guard input.count <= 512,input.range(of: #"[0-9.]\s+[0-9.]|[a-zA-Z]\s+[a-zA-Z]"#, options:.regularExpression) == nil else { throw MathError.invalid }
   var parser = PolynomialParser(chars:Array(Equation.normalize(input)))
   let p = try parser.sum()
   guard parser.current == nil else { throw MathError.invalid }
