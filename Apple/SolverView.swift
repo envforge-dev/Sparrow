@@ -23,7 +23,8 @@ struct SolverView: View {
   case .binomial: return "Trials n, successes k, probability p (0 to 1)"
   case .normal: return "Mean, standard deviation, observed value"
   case .equation: return "Equation in x, degree at most two"
-  case .expand,.symbolicDerivative,.antiderivative: return "Polynomial in x, e.g. (x+2)^2"
+  case .symbolicDerivative: return "Polynomial or elementary expression, e.g. sin(x^2), exp(3x), ln(x)"
+  case .expand,.antiderivative: return "Polynomial in x, e.g. (x+2)^2"
   }
  }
  var body: some View {
@@ -57,7 +58,7 @@ struct SolverView: View {
    case .fraction: result = try ExactFractions.solve(input); return
    case .equation: result = try Equation.solve(input); return
    case .expand: result = try Symbolic.expand(input); return
-   case .symbolicDerivative: result = try Symbolic.derivative(input); return
+   case .symbolicDerivative: result = try ElementaryDerivative.solve(input); return
    case .antiderivative: result = try Symbolic.antiderivative(input); return
    default: break
    }
