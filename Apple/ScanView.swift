@@ -15,7 +15,7 @@ struct ScanView: View {
    ScrollView {
     VStack(alignment:.leading,spacing:20) {
      if let preview = preview { Image(uiImage:preview).resizable().scaledToFit().frame(maxHeight:240).clipShape(RoundedRectangle(cornerRadius:20)) }
-     else { Image(systemName:"viewfinder").font(.system(size:72,weight:.ultraLight)).frame(maxWidth:.infinity,minHeight:140).foregroundStyle(.purple) }
+     else { Image(systemName:"viewfinder").font(.system(size:72,weight:.ultraLight)).frame(maxWidth:.infinity,minHeight:140).foregroundStyle(.tint) }
      Button { camera = true } label: { Label("Take photo",systemImage:"camera").frame(maxWidth:.infinity) }.buttonStyle(.borderedProminent).disabled(!UIImagePickerController.isSourceTypeAvailable(.camera))
      PhotosPicker(selection:$photo,matching:.images) { Label("Choose photo",systemImage:"photo").frame(maxWidth:.infinity) }.buttonStyle(.bordered)
      Text(status).font(.caption).foregroundStyle(.secondary)
@@ -30,7 +30,7 @@ struct ScanView: View {
       Text("Explanation").font(.headline)
       ForEach(Array(result.steps.enumerated()),id:\.offset) { item in Text("\(item.offset+1). \(item.element)") }
      }
-     Text("Supports arithmetic and expanded linear or quadratic equations in x. Review OCR carefully; complex layouts and word problems are not yet supported.").font(.footnote).foregroundStyle(.secondary)
+     Text("Supports arithmetic and linear or quadratic polynomial equations in x. Review OCR carefully; complex layouts and word problems are not yet supported.").font(.footnote).foregroundStyle(.secondary)
     }.padding()
    }.navigationTitle("Scan Math")
     .sheet(isPresented:$camera) { CameraCapture { image in camera = false; if let image = image { recognize(image) } }.ignoresSafeArea() }

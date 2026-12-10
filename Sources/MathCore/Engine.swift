@@ -100,7 +100,14 @@ private struct Parser {
   }
   let start = i
   while let c = current, c.isNumber || c == "." { i += 1 }
-  guard i > start, let v = Double(String(chars[start..<i])), v.isFinite else { throw MathError.invalid }
+  guard i > start else { throw MathError.invalid }
+  if take("e") {
+   if !take("+") { _ = take("-") }
+   let exponentStart = i
+   while let c = current, c.isNumber { i += 1 }
+   guard i > exponentStart else { throw MathError.invalid }
+  }
+  guard let v = Double(String(chars[start..<i])), v.isFinite else { throw MathError.invalid }
   return v
  }
 }

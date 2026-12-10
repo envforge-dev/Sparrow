@@ -32,10 +32,10 @@ struct GraphView: View {
        if let last = last,abs(last.y-p.y)<size.height { curve.addLine(to:p) } else { curve.move(to:p) }
        last = p
       }
-      context.stroke(curve,with:.color(.purple),lineWidth:2.5)
+      context.stroke(curve,with:.color(Color.accentColor),lineWidth:2.5)
       if let y = try? Engine.solve(expression,degrees:degrees,x:probe).value,abs(y)<1e8 {
        let p = CGPoint(x:cx+probe*scale,y:cy-y*scale)
-       context.fill(Path(ellipseIn:CGRect(x:p.x-5,y:p.y-5,width:10,height:10)),with:.color(.purple))
+       context.fill(Path(ellipseIn:CGRect(x:p.x-5,y:p.y-5,width:10,height:10)),with:.color(Color.accentColor))
       }
      }.frame(height:320).background(.thinMaterial,in:RoundedRectangle(cornerRadius:20)).clipShape(RoundedRectangle(cornerRadius:20))
       .gesture(DragGesture().onChanged{ value in
