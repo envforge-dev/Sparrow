@@ -1,0 +1,47 @@
+name: Verify Sparrowspoon
+on:
+  push:
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  server:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: test
+          POSTGRES_PASSWORD: test
+          POSTGRES_DB: sparrowspoon_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U test"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 10
+    env:
+      DATABASE_URL: postgresql://test:test@localhost:5432/sparrowspoon_test
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --prefix Server
+      - run: |
+          for migration in Server/schema.sql Server/0*.sql Server/demo.sql; do
+            psql -X -v ON_ERROR_STOP=1 "$DATABASE_URL" -f "$migration"
+          done
+          psql -X -v ON_ERROR_STOP=1 "$DATABASE_URL" -f Tests/transactions.sql
+          psql -X -v ON_ERROR_STOP=1 "$DATABASE_URL" -f Tests/gym-operations.sql
+      - run: node --test Tests/api.test.mjs
+      - run: bash Tests/last-pack.sh
+  swiftui:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+      - run: command -v xcodegen || brew install xcodegen
+      - run: xcodegen generate
+      - run: xcodebuild -scheme Sparrowspoon -destination 'generic/platform=iOS Simulator' CODE_SIGNING_ALLOWED=NO build
+      - run: xcodebuild -scheme SparrowspoonOps -destination 'platform=macOS' CODE_SIGNING_ALLOWED=NO build

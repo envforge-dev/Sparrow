@@ -1,4 +1,5 @@
 import SwiftUI
+import Security
 import os.signpost
 import MetricKit
 
@@ -43,6 +44,11 @@ struct RootView: View {
     @AppStorage("api-url") private var endpoint = ""
     @State private var token = ""
     @State private var showConfiguration = false
+    @State private var draftEndpoint = ""
+    @State private var draftStaffToken = ""
+    #if os(iOS)
+    @State private var showAccount = false
+    #endif
 
     private var api: API? {
         guard let url = URL(string: endpoint), url.host != nil, url.user == nil,
@@ -58,7 +64,12 @@ struct RootView: View {
             HStack {
                 Text("Sparrowspoon").font(.headline).foregroundStyle(forest)
                 Spacer()
-                Button("Connection") { showConfiguration = true }
+                #if os(iOS)
+                if let api = api {
+                    Button(api.token.isEmpty ? "Sign in" : "Account") { showAccount = true }
+                }
+                #endif
+                Button("Connection") { openConfiguration() }
             }
             .padding()
             .background(ivory)
@@ -66,28 +77,56 @@ struct RootView: View {
                 #if os(macOS)
                 OperationsView(api: api).id(endpoint)
                 #else
-                ShopView(api: api).id(endpoint)
+                ShopView(api: api, requestSignIn: { showAccount = true }).id(endpoint)
                 #endif
             } else {
                 Spacer()
-                Button("Connect to Sparrowspoon") { showConfiguration = true }
+                Button("Connect to Sparrowspoon") { openConfiguration() }
                 Spacer()
             }
         }
         .sheet(isPresented: $showConfiguration) {
             VStack(alignment: .leading, spacing: 16) {
                 Text("API connection").font(.title2)
-                TextField("https://your-staging-host", text: $endpoint)
-                SecureField("Access token", text: $token)
+                TextField("https://your-staging-host", text: $draftEndpoint)
+                #if os(macOS)
+                SecureField("Staff access token", text: $draftStaffToken)
+                #endif
                 Text("Browsing is public. Staff and order actions require access.")
                     .font(.footnote)
-                Button("Done") { showConfiguration = false }
+                Button("Done") {
+                    let updated = draftEndpoint.trimmingCharacters(in: .whitespacesAndNewlines)
+                    #if os(macOS)
+                    token = draftStaffToken
+                    #else
+                    if endpoint != updated { token = CustomerCredentials.read(endpoint: updated) }
+                    #endif
+                    endpoint = updated
+                    showConfiguration = false
+                }
             }
             .padding(24)
             #if os(macOS)
             .frame(minWidth: 380)
             #endif
         }
+        #if os(iOS)
+        .task(id: endpoint) { token = CustomerCredentials.read(endpoint: endpoint) }
+        .sheet(isPresented: $showAccount) {
+            if let api = api {
+                CustomerAccountView(api: api) { newToken in
+                    try CustomerCredentials.store(newToken, endpoint: endpoint)
+                    token = newToken
+                }
+            }
+        }
+        #endif
+    }
+
+    private func openConfiguration() {
+        draftEndpoint = endpoint
+        draftStaffToken = ""
+        showConfiguration = true
     }
 }
 
@@ -98,6 +137,7 @@ import CoreImage.CIFilterBuiltins
 
 struct ShopView: View {
     let api: API
+    let requestSignIn: () -> Void
     @AppStorage("selected-gym") private var selection = ""
     @Environment(\.openURL) private var openURL
     @State private var gyms: [Gym] = []
@@ -190,7 +230,10 @@ struct ShopView: View {
                         DatePicker("Requested pickup", selection: $pickup,
                             in: Date()...Date().addingTimeInterval(86400), displayedComponents: [.date,.hourAndMinute])
                         Text(price(meal.pricePaise * quantity))
-                        Button("Open payment checkout") { Task { await checkout(meal) } }
+                        Button(api.token.isEmpty ? "Sign in to checkout" : "Open payment checkout") {
+                            if api.token.isEmpty { requestSignIn() }
+                            else { Task { await checkout(meal) } }
+                        }
                             .disabled(checkingOut)
                         Button("Remove meal", role: .destructive) { cart = nil; attempt = nil }
                             .disabled(checkingOut)
@@ -201,7 +244,8 @@ struct ShopView: View {
             NavigationStack {
                 List {
                     if !error.isEmpty { Text(error).foregroundStyle(.red) }
-                    if orders.isEmpty { Text("No orders to show") }
+                    if api.token.isEmpty { Button("Sign in to see orders", action: requestSignIn) }
+                    else if orders.isEmpty { Text("No orders to show") }
                     ForEach(orders) { order in
                         VStack(alignment: .leading, spacing: 8) {
                             Text(order.status.replacingOccurrences(of:"_",with:" ").capitalized).font(.headline)
@@ -290,8 +334,111 @@ struct ShopView: View {
 
     @MainActor private func loadOrders() async {
         guard !api.token.isEmpty else { orders = []; return }
-        do { orders = try await api.request("v1/orders") }
-        catch { self.error = error.localizedDescription }
+        do {
+            let incoming: [Order] = try await api.request("v1/orders")
+            guard !Task.isCancelled else { return }
+            orders = incoming
+        } catch {
+            guard !Task.isCancelled else { return }
+            orders = []
+            self.error = error.localizedDescription
+        }
+    }
+}
+
+enum CustomerCredentials {
+    private static func query(endpoint: String) -> [String: Any] {
+        [kSecClass as String:kSecClassGenericPassword,
+         kSecAttrService as String:"in.sparrowspoon.customer",
+         kSecAttrAccount as String:endpoint]
+    }
+
+    static func read(endpoint: String) -> String {
+        var item = query(endpoint: endpoint)
+        item[kSecReturnData as String] = true
+        var value: CFTypeRef?
+        guard SecItemCopyMatching(item as CFDictionary, &value) == errSecSuccess,
+              let data = value as? Data else { return "" }
+        return String(data: data, encoding: .utf8) ?? ""
+    }
+
+    static func store(_ token: String, endpoint: String) throws {
+        var item = query(endpoint: endpoint)
+        let result: OSStatus
+        if token.isEmpty {
+            result = SecItemDelete(item as CFDictionary)
+            if result == errSecItemNotFound { return }
+        } else {
+            let data = Data(token.utf8)
+            let updated = SecItemUpdate(item as CFDictionary, [kSecValueData as String:data] as CFDictionary)
+            if updated == errSecItemNotFound {
+                item[kSecValueData as String] = data
+                item[kSecAttrAccessible as String] = kSecAttrAccessibleWhenUnlockedThisDeviceOnly
+                result = SecItemAdd(item as CFDictionary,nil)
+            } else {
+                result = updated
+            }
+        }
+        guard result == errSecSuccess else {
+            throw APIError(message:"Could not update the saved sign-in on this device.")
+        }
+    }
+}
+
+struct CustomerAccountView: View {
+    let api: API
+    let onSession: (String) throws -> Void
+    @Environment(\.dismiss) private var dismiss
+    @State private var email = ""
+    @State private var password = ""
+    @State private var registering = false
+    @State private var busy = false
+    @State private var message = ""
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                if api.token.isEmpty {
+                    TextField("Email", text: $email)
+                        .keyboardType(.emailAddress).textContentType(.emailAddress)
+                        .textInputAutocapitalization(.never).autocorrectionDisabled()
+                    SecureField("Password", text: $password)
+                        .textContentType(registering ? .newPassword : .password)
+                    Button(registering ? "Create account" : "Sign in") {
+                        Task { await submit() }
+                    }.disabled(busy || email.isEmpty || password.count < 12)
+                    Button(registering ? "Use an existing account" : "Create an account") {
+                        registering.toggle()
+                        message = ""
+                    }.disabled(busy)
+                } else {
+                    Button("Sign out", role: .destructive) { Task { await submit() } }
+                        .disabled(busy)
+                }
+                if busy { ProgressView() }
+                if !message.isEmpty { Text(message).foregroundStyle(.red) }
+            }
+            .navigationTitle("Account")
+            .toolbar { Button("Done") { dismiss() }.disabled(busy) }
+        }
+    }
+
+    @MainActor private func submit() async {
+        busy = true
+        message = ""
+        defer { busy = false }
+        do {
+            if api.token.isEmpty {
+                let endpoint = registering ? "register" : "sign-in"
+                let credentials = try JSONEncoder().encode(["email":email,"password":password])
+                let session: CustomerSession = try await api.request("v1/account/\(endpoint)",body:credentials)
+                try onSession(session.token)
+            } else {
+                let _: [String:String] = try await api.request("v1/account/sign-out",body:Data("{}".utf8))
+                try onSession("")
+            }
+            dismiss()
+        } catch { message = error.localizedDescription }
     }
 }
 

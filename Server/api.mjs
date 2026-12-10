@@ -1,5 +1,6 @@
 import http from 'node:http';
-import {createHash,createHmac,timingSafeEqual} from 'node:crypto';
+import {createHash,createHmac,timingSafeEqual,randomBytes,scrypt} from 'node:crypto';
+import {promisify} from 'node:util';
 import pg from 'pg';
 
 if (!process.env.DATABASE_URL) throw new Error('DATABASE_URL is required');
@@ -15,11 +16,34 @@ const result = async (sql, args = []) => (await pool.query(sql, args)).rows;
 function problem(status, message) {
   throw Object.assign(new Error(message), {status});
 }
-function identity(request, roles) {
+const derive=promisify(scrypt);
+
+async function identity(request, roles) {
   const match = /^Bearer (\S+)$/.exec(request.headers.authorization ?? '');
-  const user = match && match[1].length >= 32 && identities[digest(match[1])];
-  if (!user?.id || !roles.includes(user.role)) problem(401, 'Sign-in required');
-  return user;
+  const tokenHash = match && match[1].length >= 32 && match[1].length <= 128 && digest(match[1]);
+  const staff = tokenHash && identities[tokenHash];
+  if (staff?.id && roles.includes(staff.role)) return staff;
+  if (tokenHash && roles.includes('customer')) {
+    const [session]=await result(
+      'SELECT customer_id::text AS id FROM customer_sessions WHERE token_hash=$1 AND expires_at>now()',
+      [tokenHash]);
+    if(session) return {...session,role:'customer',tokenHash};
+  }
+  problem(401, 'Sign-in required');
+}
+
+async function authLimit(value, max) {
+  const [row]=await result(
+    `INSERT INTO auth_rate(key,bucket,attempts) VALUES($1,date_bin('15 minutes',now(),'2000-01-01'::timestamptz),1)
+       ON CONFLICT(key,bucket) DO UPDATE SET attempts=auth_rate.attempts+1 RETURNING attempts`,[digest(value)]);
+  if(row.attempts>max) problem(429,'Too many attempts. Try again later.');
+}
+
+async function customerSession(id) {
+  const token=randomBytes(32).toString('hex');
+  await result(`INSERT INTO customer_sessions(token_hash,customer_id,expires_at)
+    VALUES($1,$2,now()+interval '7 days')`,[digest(token),id]);
+  return {token};
 }
 async function rawBody(request) {
   const chunks = [];
@@ -53,6 +77,36 @@ http.createServer(async (request, response) => {
         'Cache-Control':'no-store', 'X-Frame-Options':'DENY'});
       return response.end(staffPage);
     }
+    if (request.method==='POST' && ['/v1/account/register','/v1/account/sign-in'].includes(pathname)) {
+      const payload=json(await rawBody(request));
+      const email=typeof payload.email==='string'?payload.email.trim().toLowerCase():'';
+      const password=payload.password;
+      if(email.length>254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) ||
+         typeof password!=='string' || password.length<12 || Buffer.byteLength(password)>256) {
+        problem(400,'Enter an email and a password of at least 12 characters');
+      }
+      await authLimit('ip:'+request.socket.remoteAddress,150);
+      await authLimit('email:'+email,8);
+      if(pathname==='/v1/account/register') {
+        const salt=randomBytes(16).toString('hex');
+        const hash=(await derive(password,salt,64)).toString('hex');
+        const [account]=await result(
+          'INSERT INTO customers(email,password_hash) VALUES($1,$2) ON CONFLICT(email) DO NOTHING RETURNING id',
+          [email,salt+':'+hash]);
+        if(!account) problem(409,'Account could not be created. Try signing in.');
+        return send(response,201,await customerSession(account.id));
+      }
+      const [account]=await result('SELECT id,password_hash FROM customers WHERE email=$1',[email]);
+      const [salt,stored]=account?.password_hash.split(':')??['0'.repeat(32),'0'.repeat(128)];
+      const candidate=await derive(password,salt,64);
+      if(!timingSafeEqual(candidate,Buffer.from(stored,'hex')) || !account) problem(401,'Invalid email or password');
+      return send(response,200,await customerSession(account.id));
+    }
+    if(request.method==='POST' && pathname==='/v1/account/sign-out') {
+      const match=/^Bearer ([a-f0-9]{64})$/.exec(request.headers.authorization??'');
+      if(match) await result('DELETE FROM customer_sessions WHERE token_hash=$1',[digest(match[1])]);
+      return send(response,200,{status:'signed_out'});
+    }
     if (request.method==='GET' && pathname==='/v1/gyms') {
       return send(response, 200, await result('SELECT * FROM gyms ORDER BY name'));
     }
@@ -71,14 +125,14 @@ http.createServer(async (request, response) => {
           WHERE g.id=$1 AND r.approved GROUP BY r.id ORDER BY r.name`, [menu[1]]));
     }
     if (request.method==='GET' && pathname==='/v1/ops/stock') {
-      identity(request,['admin','kitchen']);
+      await identity(request,['admin','kitchen']);
       return send(response,200,await result(
         `SELECT s.id,g.name AS gym,r.name AS meal,s.lot,s.on_hand,s.held,s.use_by
           FROM stock s JOIN gyms g ON g.id=s.gym_id JOIN recipes r ON r.id=s.recipe_id
           ORDER BY g.name,s.use_by`));
     }
     if (request.method==='POST' && pathname==='/v1/ops/stock') {
-      const user=identity(request,['admin','kitchen']);
+      const user=await identity(request,['admin','kitchen']);
       const {gym,recipe,lot,useBy,quantity}=json(await rawBody(request));
       if (!slug.test(gym) || !slug.test(recipe) || typeof lot!=='string' ||
           !/^[A-Za-z0-9_-]{1,64}$/.test(lot) || !Number.isInteger(quantity) ||
@@ -100,14 +154,14 @@ http.createServer(async (request, response) => {
       return send(response,201,created);
     }
     if (request.method==='GET' && pathname==='/v1/orders') {
-      const user=identity(request,['customer']);
+      const user=await identity(request,['customer']);
       return send(response,200,await result(
         `SELECT id,gym_id,quantity,total_paise::integer,pickup_at,pickup_code,
           CASE WHEN status='pending' AND expires_at <= now() THEN 'expired' ELSE status END AS status
           FROM orders WHERE customer=$1 ORDER BY pickup_at DESC`,[user.id]));
     }
     if (request.method==='POST' && pathname==='/v1/reservations') {
-      const user=identity(request,['customer']);
+      const user=await identity(request,['customer']);
       const {gym,recipe,quantity,pickupAt,key}=json(await rawBody(request));
       if (!slug.test(gym)||!slug.test(recipe)||!uuid.test(key)||!Number.isInteger(quantity)
           || !Number.isFinite(Date.parse(pickupAt))) problem(400,'Invalid reservation');
@@ -168,8 +222,37 @@ http.createServer(async (request, response) => {
         [link.reference_id,link.id,payment.id,payment.amount]);
       return send(response,200,receipt);
     }
+    if (request.method==='GET' && pathname==='/v1/staff/gyms') {
+      const user=await identity(request,['staff']);
+      return send(response,200,await result(
+        'SELECT id,name,paused FROM gyms WHERE id=ANY($1::text[]) ORDER BY name',[user.gyms ?? []]));
+    }
+    if (request.method==='POST' && ['/v1/staff/walk-in','/v1/staff/fridge'].includes(pathname)) {
+      const user=await identity(request,['staff']);
+      const payload=json(await rawBody(request));
+      if (typeof payload.gym!=='string' || !user.gyms?.includes(payload.gym)) problem(403,'Gym access denied');
+      if (pathname==='/v1/staff/fridge') {
+        const reason=typeof payload.reason==='string'?payload.reason.trim():'';
+        if (typeof payload.paused!=='boolean' || !reason || reason.length>200) problem(400,'Enter a pause or resume reason');
+        const [gym]=await result('SELECT id,name,paused FROM set_gym_pause($1,$2,$3,$4)',
+          [payload.gym,user.id,payload.paused,reason]);
+        return send(response,200,gym);
+      }
+      const receipt=typeof payload.receipt==='string'?payload.receipt.trim():'';
+      if (typeof payload.recipe!=='string' || !slug.test(payload.recipe) ||
+          typeof payload.key!=='string' || !uuid.test(payload.key) || !Number.isInteger(payload.quantity) ||
+          payload.quantity<1 || payload.quantity>20 || !receipt || receipt.length>100) problem(400,'Invalid walk-in sale');
+      try {
+        const [sale]=await result('SELECT id,quantity,total_paise FROM record_walk_in($1,$2,$3,$4,$5,$6)',
+          [payload.gym,payload.recipe,user.id,payload.quantity,receipt,payload.key]);
+        return send(response,201,sale);
+      } catch(error) {
+        if (error.code==='23505') problem(409,'Receipt is already recorded at this gym');
+        throw error;
+      }
+    }
     if (request.method==='POST' && pathname==='/v1/staff/redeem') {
-      const user=identity(request,['staff']);
+      const user=await identity(request,['staff']);
       const {gym,code}=json(await rawBody(request));
       if (!user.gyms?.includes(gym)) problem(403,'Gym access denied');
       if (!uuid.test(code)) problem(400,'Invalid pickup code');

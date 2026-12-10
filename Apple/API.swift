@@ -38,6 +38,10 @@ struct Reservation: Codable {
     let key: UUID
 }
 
+struct CustomerSession: Decodable {
+    let token: String
+}
+
 struct Checkout: Decodable {
     let id: String
     let checkoutUrl: URL
