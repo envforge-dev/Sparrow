@@ -14,7 +14,7 @@ struct CalculatorView: View {
  @AppStorage("calculatorDegrees") private var degrees = false
  @AppStorage("history") private var history = ""
  @Environment(\.colorScheme) private var scheme
- @Environment(\.accessibilityContrast) private var contrast
+ @Environment(\.colorSchemeContrast) private var contrast
  @Environment(\.dynamicTypeSize) private var dynamicType
  @ScaledMetric(relativeTo:.largeTitle) private var displaySize=76.0
  private let rows = [["AC","±","%","÷"],["7","8","9","×"],["4","5","6","−"],["1","2","3","+"],["()","0",".","="]]
@@ -178,7 +178,7 @@ struct CalculatorView: View {
    else {if let last=expression.last,last.isNumber || last==")" || last=="π" || last=="e" || last=="!"{expression+="×"};expression+="("}
   default:expression += functionNames.contains(key) ? key+"(" : key
   }
-  if key != "⌫",expression.utf8.prefix(2049).count>2048 || key != "⌫" && expression.prefix(513).count>512 {expression=before;error="Expression is too long."}
+  if key != "⌫" && (expression.utf8.prefix(2049).count>2048 || expression.prefix(513).count>512) {expression=before;error="Expression is too long."}
  }
  private func invalidate(){answer=nil;reusableAnswer=nil;error=nil;steps=[]}
  private func calculate() {
