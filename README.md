@@ -1,8 +1,9 @@
 # MathForge
-Native SwiftUI scientific calculator. Offline scientific computation, linear and quadratic equations, polynomial expansion and symbolic polynomial calculus, numerical calculus, 2×2 matrices, statistics, reviewed photo/camera recognition, graphing, history and practice.
+Native SwiftUI scientific calculator. Offline scientific computation, linear and quadratic equations, polynomial expansion and symbolic polynomial calculus, numerical calculus, 2×2 through 6×6 matrix determinants and inverses, exact rational arithmetic, statistics, reviewed photo/camera recognition, graphing, history and practice.
 ## Build
 Run swift test. On macOS install Xcode and XcodeGen, run xcodegen generate, then open MathForge.xcodeproj.
 ## Limits
+Exact fraction mode bounds reduced numerator and denominator to 10^9; decimal inputs support up to nine places with a bounded unscaled integer. Matrix calculations use floating-point pivoting and residual checks; ill-conditioned inputs may be rejected.
 Polynomial coefficients use floating point and input degree is limited to 12. Equation solving is limited to degree two. Numerical calculus is approximate. Vision OCR is not specialized handwritten or mathematical-layout recognition. Device testing remains required.
 
 ## Native interface

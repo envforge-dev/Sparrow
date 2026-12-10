@@ -1,6 +1,6 @@
 import SwiftUI
 struct SolverView: View {
- enum Mode: String, CaseIterable { case quadratic = "Quadratic", linear = "Linear system", matrix = "2×2 matrix", stats = "Statistics", derivative = "Derivative", integral = "Integral", equation = "Equation", expand = "Expand polynomial", symbolicDerivative = "Symbolic derivative", antiderivative = "Antiderivative" }
+ enum Mode: String, CaseIterable { case quadratic = "Quadratic", linear = "Linear system", matrix = "Square matrix", fraction = "Exact fractions", stats = "Statistics", derivative = "Derivative", integral = "Integral", equation = "Equation", expand = "Expand polynomial", symbolicDerivative = "Symbolic derivative", antiderivative = "Antiderivative" }
  @State private var mode = Mode.quadratic
  @State private var input = "1,-5,6"
  @State private var function = "x^2"
@@ -10,7 +10,8 @@ struct SolverView: View {
   switch mode {
   case .quadratic: return "a,b,c for ax² + bx + c = 0"
   case .linear: return "a,b,c,d,e,f for ax+by=c; dx+ey=f"
-  case .matrix: return "a,b,c,d in row order"
+  case .matrix: return "Enter 4, 9, 16, 25 or 36 numbers in row order (2×2 to 6×6)."
+  case .fraction: return "Exact arithmetic, e.g. 1/3 + 1/6"
   case .stats: return "Comma-separated observations"
   case .derivative: return "Evaluation point x"
   case .integral: return "Lower,upper bounds"
@@ -24,8 +25,8 @@ struct SolverView: View {
     Section("Method") {
      Picker("Operation",selection:$mode) { ForEach(Mode.allCases,id:\.self) { Text($0.rawValue).tag($0) } }
      Text(hint).font(.caption).foregroundStyle(.secondary)
-     if mode == .derivative || mode == .integral { TextField("Function of x (radians)",text:$function).autocorrectionDisabled() }
-     TextField("Values",text:$input).autocorrectionDisabled()
+     if mode == .derivative || mode == .integral { TextField("Function of x (radians)",text:$function).autocorrectionDisabled().onChange(of:function){_ in result=nil;error=""} }
+     TextField("Values",text:$input,axis:.vertical).autocorrectionDisabled().textInputAutocapitalization(.never).onChange(of:input){_ in result=nil;error=""}
      Button("Solve",action:solve)
     }
     if let result = result {
@@ -40,6 +41,7 @@ struct SolverView: View {
   result = nil; error = ""
   do {
    switch mode {
+   case .fraction: result = try ExactFractions.solve(input); return
    case .equation: result = try Equation.solve(input); return
    case .expand: result = try Symbolic.expand(input); return
    case .symbolicDerivative: result = try Symbolic.derivative(input); return
@@ -53,8 +55,8 @@ struct SolverView: View {
    switch mode {
    case .quadratic: guard values.count == 3 else { throw MathError.invalid }; result = try Advanced.quadratic(values[0],values[1],values[2])
    case .linear: guard values.count == 6 else { throw MathError.invalid }; result = try Advanced.linear(values[0],values[1],values[2],values[3],values[4],values[5])
-   case .matrix: guard values.count == 4 else { throw MathError.invalid }; result = try Advanced.matrix(values[0],values[1],values[2],values[3])
-   case .equation,.expand,.symbolicDerivative,.antiderivative: throw MathError.invalid
+   case .matrix: result = try SquareMatrix.solve(values)
+   case .fraction,.equation,.expand,.symbolicDerivative,.antiderivative: throw MathError.invalid
    case .stats: result = try Advanced.statistics(values)
    case .derivative: guard values.count == 1 else { throw MathError.invalid }; result = try Advanced.derivative(function,at:values[0])
    case .integral: guard values.count == 2 else { throw MathError.invalid }; result = try Advanced.integral(function,from:values[0],to:values[1])
