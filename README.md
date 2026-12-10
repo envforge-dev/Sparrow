@@ -13,9 +13,11 @@ createdb sparrowspoon_dev
 psql -X -v ON_ERROR_STOP=1 sparrowspoon_dev -f Server/schema.sql
 psql -X -v ON_ERROR_STOP=1 sparrowspoon_dev -f Server/002_gym_operations.sql
 psql -X -v ON_ERROR_STOP=1 sparrowspoon_dev -f Server/003_customer_accounts.sql
+psql -X -v ON_ERROR_STOP=1 sparrowspoon_dev -f Server/004_stock_controls.sql
 psql -X -v ON_ERROR_STOP=1 sparrowspoon_dev -f Server/demo.sql
 psql -X -v ON_ERROR_STOP=1 sparrowspoon_dev -f Tests/transactions.sql
 psql -X -v ON_ERROR_STOP=1 sparrowspoon_dev -f Tests/gym-operations.sql
+psql -X -v ON_ERROR_STOP=1 sparrowspoon_dev -f Tests/stock-controls.sql
 cd Server
 npm install
 cp .env.example .env
@@ -78,10 +80,14 @@ Track local Instruments results separately from field reports.
 
 This is a pilot foundation. Staff operations provide inventory, receipt of incoming packs, manual code handover,
 recording of paid in-person sales and location pause or resume with an audit reason.
-The walk-in screen records an existing payment receipt. It does not collect payment. Remaining work
+The walk-in screen records an existing payment receipt. It does not collect payment.
+In Mac Inventory, select a batch and open Batch controls for waste, recall
+and affected-order lookup. Recalled batches immediately block sale and
+handover. Staff must handle paid affected orders until automated refunds
+and notifications are available. Remaining work
 includes staff stock transfers, recipe review, availability schedules,
 multi-product checkout, email verification, password recovery, full nutrition and
-recipe seeds, recall and waste tooling, automatic refunds
+recipe seeds, recall notifications, automatic refunds
 for refund_required orders, and reporting. No live payments or App Store
 release are enabled. Use a supported Xcode and signed staging release to
 verify native builds, field telemetry and the provider sandbox end to end.

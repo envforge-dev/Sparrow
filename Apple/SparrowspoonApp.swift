@@ -470,6 +470,8 @@ struct OperationsView: View {
     @State private var stock: [Stock] = []
     @State private var query = ""
     @State private var receiving = false
+    @State private var selection: Stock.ID?
+    @State private var controlBatch: Stock?
     @State private var error = ""
     @State private var loading = false
 
@@ -481,22 +483,28 @@ struct OperationsView: View {
             VStack(alignment: .leading) {
                 if loading { ProgressView() }
                 if !error.isEmpty { Text(error).foregroundStyle(.red) }
-                Table(stock.filter { query.isEmpty || "\($0.gym) \($0.meal) \($0.lot)".localizedCaseInsensitiveContains(query) }) {
+                Table(stock.filter { query.isEmpty || "\($0.gym) \($0.meal) \($0.lot)".localizedCaseInsensitiveContains(query) }, selection: $selection) {
                     TableColumn("Gym",value:\.gym)
                     TableColumn("Meal",value:\.meal)
                     TableColumn("Lot",value:\.lot)
                     TableColumn("On hand") { Text(String($0.onHand)) }
                     TableColumn("Reserved") { Text(String($0.held)) }
+                    TableColumn("Status") { Text($0.quarantined ? "Recalled" : "In stock") }
                 }
             }
             .navigationTitle("Gym inventory")
             .searchable(text:$query)
             .toolbar {
                 Button("Receive stock") { receiving = true }.disabled(api.token.isEmpty)
+                Button("Batch controls") { controlBatch = stock.first { $0.id == selection } }
+                    .disabled(selection == nil)
                 Button("Refresh") { Task { await load() } }.disabled(loading)
             }
             .sheet(isPresented: $receiving) {
                 ReceiveStockView(api: api) { await load() }
+            }
+            .sheet(item: $controlBatch) { batch in
+                StockControlsView(api: api, batch: batch) { await load() }
             }
             .task(id:api.token) { await load() }
         }
@@ -512,6 +520,65 @@ struct OperationsView: View {
         catch { stock = []; self.error = error.localizedDescription }
     }
 }
+struct StockControlsView: View {
+    let api: API
+    let batch: Stock
+    let refresh: () async -> Void
+    @Environment(\.dismiss) private var dismiss
+    @State private var reason = ""
+    @State private var quantity = 1
+    @State private var orders: [AffectedOrder] = []
+    @State private var error = ""
+    @State private var busy = false
+    @State private var showRecall = false
+
+    var body: some View {
+        Form {
+            Text(batch.meal).font(.headline)
+            Text("\(batch.gym) · \(batch.lot)")
+            TextField("Audit reason", text: $reason)
+            if batch.onHand > batch.held {
+                Stepper("Waste packs: \(quantity)", value: $quantity, in: 1...min(10000,batch.onHand-batch.held))
+                Button("Record waste") { Task { await change("waste") } }
+                    .disabled(busy || reason.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty)
+            }
+            if !batch.quarantined {
+                Button("Recall batch", role: .destructive) { showRecall = true }
+                    .disabled(busy || reason.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty)
+            }
+            Section("Affected orders") {
+                if orders.isEmpty { Text("No orders to display") }
+                ForEach(orders) { order in
+                    Text("\(order.id) · \(order.status) · \(order.quantity)")
+                        .font(.caption).textSelection(.enabled)
+                }
+            }
+            if !error.isEmpty { Text(error).foregroundStyle(.red) }
+            Button("Done") { dismiss() }.disabled(busy)
+        }
+        .padding().frame(minWidth: 500)
+        .confirmationDialog("Recall this batch?", isPresented:$showRecall, titleVisibility:.visible) {
+            Button("Block batch sales and pickup", role:.destructive) { Task { await change("recall") } }
+        }
+        .task {
+            do { orders = try await api.request("v1/ops/stock/\(batch.id)/affected-orders") }
+            catch { self.error = error.localizedDescription }
+        }
+    }
+
+    @MainActor private func change(_ action: String) async {
+        busy = true
+        defer { busy = false }
+        do {
+            let details = StockControl(reason:reason,quantity:quantity)
+            let _: StockReceipt = try await api.request("v1/ops/stock/\(batch.id)/\(action)",
+                body:JSONEncoder().encode(details))
+            await refresh()
+            dismiss()
+        } catch { self.error = error.localizedDescription }
+    }
+}
+
 struct ReceiveStockView: View {
     let api: API
     let refresh: () async -> Void

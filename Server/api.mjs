@@ -127,7 +127,7 @@ http.createServer(async (request, response) => {
     if (request.method==='GET' && pathname==='/v1/ops/stock') {
       await identity(request,['admin','kitchen']);
       return send(response,200,await result(
-        `SELECT s.id,g.name AS gym,r.name AS meal,s.lot,s.on_hand,s.held,s.use_by
+        `SELECT s.id,g.name AS gym,r.name AS meal,s.lot,s.on_hand,s.held,s.use_by,s.quarantined
           FROM stock s JOIN gyms g ON g.id=s.gym_id JOIN recipes r ON r.id=s.recipe_id
           ORDER BY g.name,s.use_by`));
     }
@@ -152,6 +152,26 @@ http.createServer(async (request, response) => {
         SELECT id FROM received`,[gym,recipe,lot,useBy,quantity,user.id]);
       if (!created) problem(409,'Delivery already exists or meal, gym or expiry is invalid');
       return send(response,201,created);
+    }
+    const controls=/^\/v1\/ops\/stock\/([1-9][0-9]{0,17})\/(recall|waste|affected-orders)$/.exec(pathname);
+    if(controls) {
+      const [,stockID,action]=controls;
+      if(request.method==='GET' && action==='affected-orders') {
+        await identity(request,['admin','kitchen']);
+        return send(response,200,await result(
+          'SELECT id,status,quantity,pickup_at FROM orders WHERE stock_id=$1 ORDER BY pickup_at DESC',[stockID]));
+      }
+      if(request.method==='POST' && ['recall','waste'].includes(action)) {
+        const user=await identity(request,['admin','kitchen']);
+        const payload=json(await rawBody(request));
+        if(typeof payload.reason!=='string' || !payload.reason.trim() || payload.reason.length>200 ||
+          (action==='waste' && (!Number.isInteger(payload.quantity) || payload.quantity<1 || payload.quantity>10000))) {
+          problem(400,'Enter a reason and valid quantity');
+        }
+        const [batch]=await result('SELECT id,on_hand,held,quarantined FROM control_stock($1,$2,$3,$4,$5)',
+          [stockID,user.id,action,action==='recall'?0:payload.quantity,payload.reason]);
+        return send(response,200,batch);
+      }
     }
     if (request.method==='GET' && pathname==='/v1/orders') {
       const user=await identity(request,['customer']);

@@ -11,16 +11,27 @@ struct Meal: Codable, Identifiable, Hashable {
     let pricePaise, available: Int
 }
 
-struct Stock: Codable, Identifiable {
+struct Stock: Codable, Identifiable, Hashable {
     let id: String
     let gym, meal, lot: String
     let onHand, held: Int
+    let quarantined: Bool
 }
 
 struct Order: Codable, Identifiable {
     let id, gymId, pickupAt, status: String
     let quantity, totalPaise: Int
     let pickupCode: String?
+}
+
+struct StockControl: Encodable {
+    let reason: String
+    let quantity: Int
+}
+
+struct AffectedOrder: Decodable, Identifiable {
+    let id, status: String
+    let quantity: Int
 }
 
 struct StockDelivery: Encodable {
