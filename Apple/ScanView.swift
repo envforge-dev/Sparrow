@@ -91,7 +91,16 @@ struct ScanView: View {
      } catch {if requestID==id,!Task.isCancelled{busy=false;status=error.localizedDescription}}
     }
     .onDisappear{cancelRecognition()}
+    .toolbar {
+     ToolbarItem(placement:.navigationBarTrailing){
+      Button { clearScan() } label:{Label("Clear scan",systemImage:"trash")}
+       .disabled(preview==nil && recognized.isEmpty && !busy)
+     }
+    }
   }
+ }
+ private func clearScan(){
+  cancelRecognition();photo=nil;preview=nil;candidates=[];recognized="";result=nil;status=""
  }
  private func cancelRecognition(){requestID=UUID();recognitionTask?.cancel();recognitionTask=nil;busy=false}
  private func recognize(_ image:UIImage){

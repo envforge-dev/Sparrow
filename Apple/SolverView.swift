@@ -33,6 +33,7 @@ struct SolverView: View {
     Section("Reference tools") {
      NavigationLink { EngineeringView() } label: { Label("Unit conversion",systemImage:"arrow.left.arrow.right") }
      NavigationLink { ConstantsView() } label: { Label("Scientific constants",systemImage:"book") }
+     NavigationLink { PrivacyView() } label: { Label("Privacy and local data",systemImage:"hand.raised") }
     }
     Section("Method") {
      Picker("Operation",selection:$mode) { ForEach(Mode.allCases,id:\.self) { Text($0.rawValue).tag($0) } }

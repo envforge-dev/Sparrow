@@ -11,3 +11,5 @@ No claim of superiority over competing apps without comparable measurements.
 Graph regression gate: prepared evaluation must match worked evaluation; undefined samples must split the plotted path; the sample count is bounded and obsolete viewport work is cancelled. On a real device, check rapid edits, repeated panning and pinching, invalid input and asymptotes.
 
 Native UI regression gate: calculator operator precedence and chained calculations, history display, and navigation among all five primary tabs. The workflow saves XCTest result bundles for diagnosis. Simulator tests do not replace physical-device or accessibility audits.
+
+Privacy/release gate: verify the packaged PrivacyInfo.xcprivacy at the app-bundle root, validate it with plutil and the repository checker, test clearing saved app data and active scans, and inspect a signed archive before publishing. The current source review is not a complete security certification.
